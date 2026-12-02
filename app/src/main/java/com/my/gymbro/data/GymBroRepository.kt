@@ -2,7 +2,6 @@ package com.my.gymbro.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 
 class GymBroRepository(private val db: GymBroDatabase) {
 
@@ -155,7 +154,7 @@ class GymBroRepository(private val db: GymBroDatabase) {
     ): Long = dao.salvaSchedaConEsercizi(scheda, esercizi)
 
     suspend fun caricaSchedaCompleta(id: Long): SchedaConEsercizi? =
-        dao.getSchedaConEsercizi(id).first()
+        dao.schedaConEserciziOra(id)
 
     /**
      * Salva tra le proprie una scheda arrivata da un QR. Gli esercizi si cercano per chiave di
@@ -230,7 +229,7 @@ class GymBroRepository(private val db: GymBroDatabase) {
         if (cambiati.isEmpty() || ordinati.any { it.esercizioScheda.esercizioId == nuovoId }) {
             return@withTransaction null
         }
-        if (dao.tuttiEsercizi().none { it.id == nuovoId }) return@withTransaction null
+        if (!dao.esercizioEsiste(nuovoId)) return@withTransaction null
 
         val righe = ordinati.map { ec ->
             val serie = ec.serie.sortedBy { it.numero }
@@ -251,7 +250,7 @@ class GymBroRepository(private val db: GymBroDatabase) {
         val ordinati = completa.esercizi.sortedBy { it.esercizioScheda.ordine }
         val presenti = ordinati.map { it.esercizioScheda.esercizioId }
         if (nuovoId !in presenti || prima.esercizioId in presenti) return@withTransaction false
-        if (dao.tuttiEsercizi().none { it.id == prima.esercizioId }) return@withTransaction false
+        if (!dao.esercizioEsiste(prima.esercizioId)) return@withTransaction false
 
         var indiceRiga = 0
         var indiceSerie = 0

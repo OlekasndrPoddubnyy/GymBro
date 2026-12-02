@@ -33,6 +33,9 @@ interface GymBroDao {
     @Query("SELECT EXISTS(SELECT 1 FROM serie_eseguite WHERE esercizioId = :esercizioId)")
     suspend fun esercizioNelloStorico(esercizioId: Long): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM esercizi WHERE id = :id)")
+    suspend fun esercizioEsiste(id: Long): Boolean
+
     // ---------- Schede ----------
     @Query("SELECT * FROM schede ORDER BY dataCreazione DESC")
     fun getSchede(): Flow<List<Scheda>>

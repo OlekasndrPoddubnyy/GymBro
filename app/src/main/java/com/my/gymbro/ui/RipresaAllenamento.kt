@@ -1,11 +1,13 @@
 package com.my.gymbro.ui
 
 import android.content.Context
+import android.util.Log
 import com.my.gymbro.data.GruppoMuscolare
 import com.my.gymbro.data.Modalita
 import com.my.gymbro.data.Obiettivo
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 // Ripresa di un allenamento dopo che Android ha chiuso l'app (memoria, batteria, app tolta dalle
 // recenti): il motore vive solo in memoria, quindi a ogni cambio di passo o di fase se ne salva
@@ -53,22 +55,54 @@ internal fun ripartenza(fase: Fase, modalita: Modalita, fineRecupero: Long?, ora
     }
 }
 
-/** L'allenamento da riprendere, salvato in SharedPreferences (un solo allenamento alla volta). */
+/**
+ * L'allenamento da riprendere, salvato in SharedPreferences (un solo allenamento alla volta).
+ *
+ * Serve proprio quando Android chiude il processo all'improvviso, quindi ogni salvataggio va su
+ * disco con commit() (apply() scrive "più tardi" e un processo ucciso subito dopo lo perde).
+ * commit() aspetta il disco: lo fa un thread a parte, così il main thread non si blocca.
+ * In memoria [testo] è sempre l'ultimo valore chiesto: chi legge subito dopo un salvataggio o una
+ * cancellazione lo vede anche se la scrittura su disco non è ancora finita.
+ */
 class RipresaAllenamento(context: Context) {
     private val prefs = context.getSharedPreferences("gymbro_ripresa", Context.MODE_PRIVATE)
+    private val scrittore = Executors.newSingleThreadExecutor { Thread(it, "GymBro-ripresa") }
+    private val lock = Any()
 
-    /** null se non c'è niente da riprendere (un contenuto illeggibile viene scartato). */
+    /** Testo salvato (null = niente). Si carica dal disco alla prima lettura. */
+    private var testo: String? = null
+    private var caricato = false
+
+    /** null se non c'è niente da riprendere (un contenuto illeggibile viene scartato). Legge il disco solo la prima volta. */
     fun leggi(): AllenamentoSalvato? {
-        val testo = prefs.getString(CHIAVE, null) ?: return null
-        return decodificaRipresa(testo) ?: run { cancella(); null }
+        val t = synchronized(lock) {
+            if (!caricato) {
+                testo = prefs.getString(CHIAVE, null)
+                caricato = true
+            }
+            testo
+        } ?: return null
+        return decodificaRipresa(t) ?: run { cancella(); null }
     }
 
-    fun salva(a: AllenamentoSalvato) {
-        prefs.edit().putString(CHIAVE, codificaRipresa(a)).apply()
-    }
+    fun salva(a: AllenamentoSalvato) = scrivi(codificaRipresa(a))
 
-    fun cancella() {
-        prefs.edit().remove(CHIAVE).apply()
+    fun cancella() = scrivi(null)
+
+    private fun scrivi(nuovo: String?) {
+        synchronized(lock) {
+            testo = nuovo
+            caricato = true
+        }
+        scrittore.execute {
+            // Si scrive l'ultimo valore, non quello di questo giro: salvataggi ravvicinati si
+            // riducono a una scrittura, e l'ordine su disco resta quello delle chiamate.
+            val ultimo = synchronized(lock) { testo }
+            val ok = runCatching {
+                prefs.edit().apply { if (ultimo == null) remove(CHIAVE) else putString(CHIAVE, ultimo) }.commit()
+            }.getOrDefault(false)
+            if (!ok) Log.w("GymBro", "Ripresa dell'allenamento non scritta su disco")
+        }
     }
 
     private companion object {

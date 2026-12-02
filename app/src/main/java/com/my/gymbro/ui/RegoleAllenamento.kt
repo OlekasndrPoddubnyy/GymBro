@@ -128,3 +128,56 @@ internal fun stimaTempi(esercizi: List<EsercizioEsec>): StimaTempi {
     val partenze = passi.drop(1).count { it.attesaPrima && esercizi[it.idxEsercizio].modalita == Modalita.TEMPO }
     return StimaTempi(lavoro, recupero + partenze * SEC_VIA_SERIE_A_TEMPO, passi.size)
 }
+
+/** Un passo di esecuzione: una serie di un esercizio, nell'ordine reale (interlacciato per i superset). */
+internal data class Passo(
+    val idxEsercizio: Int,
+    val idxSerie: Int,
+    val recuperoDopo: Int,
+    val attesaPrima: Boolean,
+)
+
+/**
+ * Costruisce la sequenza reale dei passi. Esercizi con lo stesso [EsercizioEsec.gruppo] consecutivi
+ * formano un superset: un set per esercizio a giro, recupero solo a fine giro, nessuna attesa interna.
+ */
+internal fun costruisciPassi(esercizi: List<EsercizioEsec>): List<Passo> {
+    val passi = mutableListOf<Passo>()
+    var i = 0
+    var primoBlocco = true
+    while (i < esercizi.size) {
+        val gruppo = esercizi[i].gruppo
+        if (gruppo == null) {
+            val e = esercizi[i]
+            e.serie.indices.forEach { s ->
+                passi += Passo(
+                    idxEsercizio = i,
+                    idxSerie = s,
+                    recuperoDopo = e.serie[s].recuperoSec,
+                    attesaPrima = s == 0 && !primoBlocco
+                )
+            }
+            i++
+        } else {
+            val indici = mutableListOf(i)
+            var j = i + 1
+            while (j < esercizi.size && esercizi[j].gruppo == gruppo) { indici += j; j++ }
+            val maxSerie = indici.maxOf { esercizi[it].serie.size }
+            for (r in 0 until maxSerie) {
+                val attivi = indici.filter { r < esercizi[it].serie.size }
+                attivi.forEachIndexed { k, idx ->
+                    val ultimoDelGiro = k == attivi.lastIndex
+                    passi += Passo(
+                        idxEsercizio = idx,
+                        idxSerie = r,
+                        recuperoDopo = if (ultimoDelGiro) esercizi[idx].serie[r].recuperoSec else 0,
+                        attesaPrima = r == 0 && k == 0 && !primoBlocco
+                    )
+                }
+            }
+            i = j
+        }
+        primoBlocco = false
+    }
+    return passi
+}

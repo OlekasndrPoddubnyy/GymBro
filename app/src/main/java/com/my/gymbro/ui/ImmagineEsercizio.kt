@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import com.my.gymbro.data.Esercizio
 import com.my.gymbro.data.GruppoMuscolare
@@ -141,7 +143,10 @@ fun MiniaturaEsercizio(
         animata = false,
         maxDim = DIM_MINIATURA,
         segnaposto = segnaposto,
-        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable { aperta = true }
+        // Senza descrizione TalkBack direbbe solo "pulsante": si dice di chi è la foto e cosa fa il tocco.
+        modifier = modifier.clip(RoundedCornerShape(14.dp))
+            .semantics { contentDescription = "Foto di $nome" }
+            .clickable(onClickLabel = "apri la spiegazione") { aperta = true }
     )
     if (aperta) {
         DialogoEsercizio(nome, path, descrizione, nota, gruppo, onChiudi = { aperta = false }, chiave = chiave)
@@ -213,7 +218,9 @@ fun DialogoEsercizio(
  * Con [cliccabile] = true il tocco apre l'anteprima grande; false quando è la riga a gestire il tocco.
  */
 @Composable
-fun MiniaturaLibreria(es: Esercizio, modifier: Modifier = Modifier.size(56.dp), cliccabile: Boolean = true) {
+fun MiniaturaLibreria(es: Esercizio, modifier: Modifier = Modifier, cliccabile: Boolean = true) {
+    // 56 dp se chi chiama non indica una misura: la prima size della catena vince.
+    val lato = modifier.size(56.dp)
     val segnaposto: @Composable () -> Unit = {
         Text(
             es.gruppoMuscolare.label.take(3).uppercase(),
@@ -227,7 +234,7 @@ fun MiniaturaLibreria(es: Esercizio, modifier: Modifier = Modifier.size(56.dp), 
             path = es.immaginePath,
             descrizione = es.descrizione,
             gruppo = es.gruppoMuscolare,
-            modifier = modifier,
+            modifier = lato,
             segnaposto = segnaposto,
             chiave = es.chiaveSeed,
         )
@@ -239,7 +246,7 @@ fun MiniaturaLibreria(es: Esercizio, modifier: Modifier = Modifier.size(56.dp), 
             animata = false,
             maxDim = DIM_MINIATURA,
             segnaposto = segnaposto,
-            modifier = modifier.clip(RoundedCornerShape(14.dp))
+            modifier = lato.clip(RoundedCornerShape(14.dp))
         )
     }
 }

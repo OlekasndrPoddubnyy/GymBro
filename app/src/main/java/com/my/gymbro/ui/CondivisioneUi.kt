@@ -54,6 +54,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -176,7 +177,7 @@ private fun immagineDaCondividere(qr: QrPronto, nome: String): Bitmap {
         color = android.graphics.Color.DKGRAY
     }
     val altezzaTesti = (titolo.textSize * 1.4f + sotto.textSize * 2.2f).toInt()
-    val bmp = Bitmap.createBitmap(latoPx, latoPx + altezzaTesti, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(latoPx, latoPx + altezzaTesti)
     val canvas = Canvas(bmp)
     canvas.drawColor(android.graphics.Color.WHITE)
     val nero = Paint().apply { color = android.graphics.Color.BLACK }

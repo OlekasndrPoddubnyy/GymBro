@@ -18,18 +18,21 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.my.gymbro.ui.AllenamentoAttivo
-import com.my.gymbro.ui.FaseTimer
+import com.my.gymbro.ui.AllenamentoEngine
+import com.my.gymbro.ui.ComandoNotifica
+import com.my.gymbro.ui.ContenutoNotifica
 import com.my.gymbro.ui.Segnale
 import com.my.gymbro.ui.StatoTimer
 import com.my.gymbro.ui.TimerEngine
-import com.my.gymbro.ui.descriviTimer
 import com.my.gymbro.ui.gestoreErrori
+import com.my.gymbro.ui.notificaTimer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
@@ -50,16 +53,11 @@ class TimerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_SKIP -> TimerEngine.skip()
-            ACTION_FINE_SERIE -> TimerEngine.fineSerie()
-            ACTION_AVANTI -> TimerEngine.avanti()
-            ACTION_STOP -> TimerEngine.stop()
-        }
+        comandoDa(intent?.action)?.let { esegui(it, intent?.getIntExtra(EXTRA_PASSO, -1) ?: -1) }
 
         creaCanale()
         // Va sempre chiamato dopo startForegroundService, anche se poi ci si spegne subito.
-        startForeground(NOTIF_ID, costruisciNotifica(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(NOTIF_ID, costruisciNotifica(contenutoAttuale()), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
 
         if (!qualcosaAttivo()) {
             // intent null = Android ha riavviato il servizio dopo aver chiuso l'app (START_STICKY):
@@ -76,13 +74,37 @@ class TimerService : Service() {
 
     private fun qualcosaAttivo(): Boolean = TimerEngine.attivo || AllenamentoAttivo.info.value != null
 
+    /** Pulsante toccato in notifica: [passo] è la serie dell'allenamento che la notifica mostrava. */
+    private fun esegui(comando: ComandoNotifica, passo: Int) {
+        when (comando) {
+            ComandoNotifica.TIMER_SALTA -> TimerEngine.skip()
+            ComandoNotifica.TIMER_AVANTI -> TimerEngine.avanti()
+            ComandoNotifica.TIMER_FINE_SERIE -> TimerEngine.fineSerie()
+            ComandoNotifica.TIMER_STOP -> TimerEngine.stop()
+            ComandoNotifica.ALLENAMENTO_SALTA_PREPARAZIONE,
+            ComandoNotifica.ALLENAMENTO_COMPLETA,
+            ComandoNotifica.ALLENAMENTO_SALTA_RECUPERO,
+            ComandoNotifica.ALLENAMENTO_INIZIA -> AllenamentoEngine.daNotifica(comando, passo)
+        }
+    }
+
+    /** Il timer ha la precedenza: se sono attivi entrambi, la notifica mostra lui. null = niente di attivo. */
+    private fun contenuto(timer: StatoTimer, allenamento: AllenamentoAttivo.Info?): ContenutoNotifica? =
+        notificaTimer(timer) ?: allenamento?.notifica
+
+    private fun contenutoAttuale() = contenuto(TimerEngine.stato.value, AllenamentoAttivo.info.value)
+
     private fun avviaOsservazione() {
         if (osservaJob == null) {
             osservaJob = scope.launch {
-                combine(TimerEngine.stato, AllenamentoAttivo.info) { _, _ -> Unit }.collect {
-                    if (qualcosaAttivo()) notifManager().notify(NOTIF_ID, costruisciNotifica())
-                    else spegni()
-                }
+                // Il contenuto non ha i secondi (li conta Android): si ripubblica solo al cambio di
+                // fase o di serie, non a ogni secondo.
+                combine(TimerEngine.stato, AllenamentoAttivo.info, ::contenuto)
+                    .distinctUntilChanged()
+                    .collect { c ->
+                        if (c != null) notifManager().notify(NOTIF_ID, costruisciNotifica(c))
+                        else spegni()
+                    }
             }
         }
         if (segnaliJob == null) {
@@ -163,20 +185,13 @@ class TimerService : Service() {
 
     // ---------- notifica ----------
 
-    private fun costruisciNotifica(): Notification {
-        val s = TimerEngine.stato.value
-        val allenamento = AllenamentoAttivo.info.value
+    private fun costruisciNotifica(c: ContenutoNotifica?): Notification {
         // Il tocco porta a quello che la notifica mostra, non alla sezione aperta per ultima.
-        val destinazione = when {
-            s.fase != FaseTimer.CONFIG -> MainActivity.APRI_TIMER
-            allenamento != null -> MainActivity.APRI_ALLENAMENTO
-            else -> null
-        }
         val apri = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_APRI, destinazione),
+                .putExtra(MainActivity.EXTRA_APRI, c?.apri),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = NotificationCompat.Builder(this, CANALE_ID)
@@ -186,15 +201,25 @@ class TimerService : Service() {
             .setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            // Testo e pulsanti anche sul blocco schermo: si va avanti senza sbloccare il telefono.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentTitle(c?.titolo ?: "GymBro")
+            .setContentText(c?.testo.orEmpty())
 
-        if (s.fase != FaseTimer.CONFIG) {
-            builder.setContentTitle("GymBro Timer").setContentText(descriviTimer(s))
-            aggiungiAzioniTimer(builder, s)
-        } else if (allenamento != null) {
-            builder.setContentTitle("Allenamento · ${allenamento.nomeScheda}").setContentText(allenamento.testo)
+        val conto = c?.cronometro
+        if (conto != null) {
+            // Il cronometro di Android tronca i secondi, l'app li arrotonda per eccesso (a 59,5 s
+            // rimasti mostra 1:00): +999 ms fa vedere la stessa cifra dell'app.
+            val base = if (conto.indietro) conto.baseMs + 999 else conto.baseMs
+            builder.setWhen(base)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(conto.indietro)
         } else {
-            builder.setContentTitle("GymBro").setContentText("")
+            builder.setShowWhen(false)
         }
+
+        if (c != null) c.pulsanti.forEach { p -> builder.addAction(0, p.etichetta, azione(p.comando, c.passo)) }
         return builder.build()
     }
 
@@ -216,20 +241,12 @@ class TimerService : Service() {
         runCatching { notifManager().notify(NOTIF_INTERROTTO, notifica) }
     }
 
-    private fun aggiungiAzioniTimer(builder: NotificationCompat.Builder, s: StatoTimer) {
-        when {
-            s.fase == FaseTimer.ATTESA -> builder.addAction(0, "Avanti", azione(ACTION_AVANTI))
-            s.fase == FaseTimer.SERIE && s.lavoroLibero ->
-                builder.addAction(0, if (s.ultimaSerie) "Fine" else "Recupero", azione(ACTION_FINE_SERIE))
-            else -> builder.addAction(0, "Salta", azione(ACTION_SKIP))
-        }
-        builder.addAction(0, "Stop", azione(ACTION_STOP))
-    }
-
-    private fun azione(action: String): PendingIntent {
-        val i = Intent(this, TimerService::class.java).setAction(action)
+    private fun azione(comando: ComandoNotifica, passo: Int?): PendingIntent {
+        val i = Intent(this, TimerService::class.java).setAction(azioneDi(comando))
+        if (passo != null) i.putExtra(EXTRA_PASSO, passo)
+        // Un requestCode per comando: con FLAG_UPDATE_CURRENT l'extra del passo si aggiorna.
         return PendingIntent.getForegroundService(
-            this, action.hashCode(), i,
+            this, CODICE_AZIONI + comando.ordinal, i,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
@@ -258,11 +275,15 @@ class TimerService : Service() {
         private const val CANALE_ID = "timer"
         private const val NOTIF_ID = 1001
         private const val NOTIF_INTERROTTO = 1002
-        const val ACTION_START = "com.my.gymbro.action.TIMER_START"
-        const val ACTION_SKIP = "com.my.gymbro.action.TIMER_SKIP"
-        const val ACTION_AVANTI = "com.my.gymbro.action.TIMER_AVANTI"
-        const val ACTION_FINE_SERIE = "com.my.gymbro.action.TIMER_FINE_SERIE"
-        const val ACTION_STOP = "com.my.gymbro.action.TIMER_STOP"
+        private const val CODICE_AZIONI = 100
+        private const val EXTRA_PASSO = "com.my.gymbro.extra.PASSO"
+        private const val PREFISSO_AZIONE = "com.my.gymbro.action."
+        const val ACTION_START = PREFISSO_AZIONE + "TIMER_START"
+
+        private fun azioneDi(comando: ComandoNotifica) = PREFISSO_AZIONE + comando.name
+
+        private fun comandoDa(azione: String?): ComandoNotifica? =
+            ComandoNotifica.entries.firstOrNull { azioneDi(it) == azione }
 
         fun start(context: Context) {
             val i = Intent(context, TimerService::class.java).setAction(ACTION_START)

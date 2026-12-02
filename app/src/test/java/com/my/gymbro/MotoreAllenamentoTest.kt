@@ -15,9 +15,12 @@ import com.my.gymbro.data.SeriePianificata
 import com.my.gymbro.data.Sessione
 import com.my.gymbro.ui.AllenamentoSalvato
 import com.my.gymbro.ui.AmbienteAllenamento
+import com.my.gymbro.ui.ComandoNotifica
+import com.my.gymbro.ui.CronometroNotifica
 import com.my.gymbro.ui.Fase
 import com.my.gymbro.ui.MotoreAllenamento
 import com.my.gymbro.ui.Orologio
+import com.my.gymbro.ui.notificaAllenamento
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
@@ -357,6 +360,69 @@ class MotoreAllenamentoTest {
         assertEquals(40, nuovo.stato.value.secondiRimanenti)
         assertEquals(1, nuovo.stato.value.log.size)
         assertEquals(1, nuovo.stato.value.indiceSerie)
+    }
+
+    // ---------- pulsanti della notifica ----------
+
+    @Test
+    fun notifica_completaRegistraIValoriProposti_poiSaltaRecupero() = runTest {
+        val amb = AmbienteFinto(scheda(es(1, serie = 2, recupero = 90)))
+        val m = avviato(amb)
+        val inSerie = notificaAllenamento(m.stato.value)
+        assertEquals(ComandoNotifica.ALLENAMENTO_COMPLETA, inSerie.pulsanti.single().comando)
+        assertEquals("Esercizio 1 · serie 1/2 · 10 × 50 kg", inSerie.testo)
+
+        m.daNotifica(ComandoNotifica.ALLENAMENTO_COMPLETA, inSerie.passo!!)
+        val salvata = amb.salvate.single()
+        assertEquals(10, salvata.ripetizioni)
+        assertEquals(50f, salvata.pesoKg)
+        assertEquals(Fase.RECUPERO, m.stato.value.fase)
+
+        val inRecupero = notificaAllenamento(m.stato.value)
+        assertEquals(ComandoNotifica.ALLENAMENTO_SALTA_RECUPERO, inRecupero.pulsanti.single().comando)
+        // Fine del recupero in ora di sistema: Android la conta da solo.
+        assertEquals(CronometroNotifica(INIZIO + testScheduler.currentTime + 90_000, indietro = true), inRecupero.cronometro)
+        m.daNotifica(ComandoNotifica.ALLENAMENTO_SALTA_RECUPERO, inRecupero.passo!!)
+        assertEquals(Fase.ESECUZIONE, m.stato.value.fase)
+        assertEquals(1, m.stato.value.indiceSerie)
+    }
+
+    @Test
+    fun notifica_unToccoInRitardoNonValePerLaSerieSuccessiva() = runTest {
+        val amb = AmbienteFinto(scheda(es(1, serie = 3, recupero = 0)))
+        val m = avviato(amb)
+        val vecchia = notificaAllenamento(m.stato.value)
+        m.completaSerie()            // completata dall'app: si è già sulla serie 2
+        passa(1.0)
+        m.daNotifica(ComandoNotifica.ALLENAMENTO_COMPLETA, vecchia.passo!!)
+        assertEquals(1, amb.salvate.size)
+        assertEquals(1, m.stato.value.indiceSerie)
+    }
+
+    @Test
+    fun notifica_nonCambiaAlPassareDeiSecondi() = runTest {
+        val amb = AmbienteFinto(scheda(es(1, serie = 2, recupero = 60)))
+        val m = avviato(amb)
+        m.completaSerie()
+        val prima = notificaAllenamento(m.stato.value)
+        passa(10.0)
+        assertEquals(50, m.stato.value.secondiRimanenti)
+        assertEquals(prima, notificaAllenamento(m.stato.value))
+    }
+
+    @Test
+    fun notifica_esercizioNuovo_IniziaDallaNotifica() = runTest {
+        val amb = AmbienteFinto(scheda(es(1, serie = 1, recupero = 30), es(2, serie = 1, recupero = 30)))
+        val m = avviato(amb)
+        m.completaSerie()
+        assertEquals(Fase.ATTESA, m.stato.value.fase)
+        val attesa = notificaAllenamento(m.stato.value)
+        assertEquals("Prossimo: Esercizio 2", attesa.testo)
+        assertNull(attesa.cronometro)
+        passa(1.0)
+        m.daNotifica(ComandoNotifica.ALLENAMENTO_INIZIA, attesa.passo!!)
+        assertEquals(Fase.ESECUZIONE, m.stato.value.fase)
+        assertEquals(1, m.stato.value.indiceEsercizio)
     }
 
     private fun <T> assertNotNull(valore: T?): T {

@@ -33,12 +33,17 @@ class ContoAllaRovescia(
             onFine()
             return
         }
-        val fine = ora() + secondi * 1000L
+        val inizio = ora()
+        val fine = inizio + secondi * 1000L
         job = scope.launch {
             var ultimo = secondi
+            var adesso = inizio
             while (true) {
-                delay(200)
-                val rim = ((fine - ora() + 999) / 1000).toInt().coerceAtLeast(0)
+                // Si dorme fino al prossimo cambio di secondo, non a intervalli fissi: con lo schermo
+                // spento (wake lock attivo) la CPU si sveglia una volta al secondo e non cinque.
+                delay(msAlProssimoSecondo(fine - adesso))
+                adesso = ora()
+                val rim = ((fine - adesso + 999) / 1000).toInt().coerceAtLeast(0)
                 if (rim != ultimo) {
                     ultimo = rim
                     onSecondo(rim)
@@ -59,9 +64,11 @@ class ContoAllaRovescia(
         val inizio = ora()
         job = scope.launch {
             var ultimo = 0
+            var adesso = inizio
             while (true) {
-                delay(250)
-                val trascorsi = ((ora() - inizio) / 1000).toInt()
+                delay(1000 - (adesso - inizio) % 1000)
+                adesso = ora()
+                val trascorsi = ((adesso - inizio) / 1000).toInt()
                 if (trascorsi != ultimo) {
                     ultimo = trascorsi
                     onSecondo(trascorsi)
@@ -75,3 +82,11 @@ class ContoAllaRovescia(
         job = null
     }
 }
+
+/**
+ * Millisecondi da aspettare perché il conto alla rovescia arrivi al secondo successivo, con
+ * [rimanentiMs] alla fine (1..1000). Se il risveglio arriva un attimo prima, il giro dopo aspetta
+ * il poco che manca.
+ */
+internal fun msAlProssimoSecondo(rimanentiMs: Long): Long =
+    if (rimanentiMs <= 0) 0 else (rimanentiMs - 1) % 1000 + 1

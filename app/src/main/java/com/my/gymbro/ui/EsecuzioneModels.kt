@@ -52,6 +52,8 @@ data class StatoEsecuzione(
     val secondiRimanenti: Int = 0,
     val secondiTotali: Int = 0,
     val secondiTrascorsi: Int = 0,                     // serie a tempo libero: conta in avanti
+    /** Il conto della fase per la notifica; vale solo nelle fasi a tempo (vedi [notificaAllenamento]). */
+    val cronometro: CronometroNotifica? = null,
     val ripInput: String = "",
     val pesoInput: String = "",
     val log: List<SerieEseguita> = emptyList(),

@@ -110,6 +110,29 @@ class ReportCalcoloTest {
     }
 
     @Test
+    fun massimaleStimato_soloSerieFinoA12Ripetizioni() {
+        val sessioni = listOf(Sessione(id = 1, nomeScheda = "A", dataInizio = ieri))
+        val pesante = riga(1, ieri).copy(ripetizioni = 8, pesoKg = 60f)   // Epley: 76 kg
+        val lunga = riga(1, ieri).copy(ripetizioni = 25, pesoKg = 40f)    // Epley: 73,3 kg, ma non vale
+        val record = calcolaTutto(listOf(pesante, lunga), sessioni).pr.single()
+        assertEquals(76f, record.e1rm!!, 0.01f)
+        assertEquals(25, record.ripMax)
+
+        // Solo serie lunghe: niente stima, restano peso e ripetizioni massime.
+        val soloLunghe = calcolaTutto(listOf(lunga), sessioni).pr.single()
+        assertEquals(null, soloLunghe.e1rm)
+        assertEquals(40f, soloLunghe.pesoMax)
+    }
+
+    @Test
+    fun massimaleStimato_unaSerieLungaNonSuperaUnaPesante() {
+        val sessioni = listOf(Sessione(id = 1, nomeScheda = "A", dataInizio = ieri))
+        val pesante = riga(1, ieri).copy(ripetizioni = 5, pesoKg = 60f)   // 70 kg
+        val lunga = riga(1, ieri).copy(ripetizioni = 30, pesoKg = 40f)    // sarebbe 80 kg
+        assertEquals(70f, calcolaTutto(listOf(pesante, lunga), sessioni).pr.single().e1rm!!, 0.01f)
+    }
+
+    @Test
     fun eserciziOmonimi_hannoRecordConIdDiversi() {
         val righe = listOf(riga(1, ieri), riga(1, ieri).copy(esercizioId = 2))
         val stato = calcolaTutto(righe, listOf(Sessione(id = 1, nomeScheda = "A", dataInizio = ieri)))

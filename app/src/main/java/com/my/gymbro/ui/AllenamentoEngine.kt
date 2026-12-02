@@ -30,14 +30,6 @@ import kotlin.coroutines.CoroutineContext
 
 private const val SEC_PREPARAZIONE = 10
 
-/** Un passo di esecuzione: una serie di un esercizio, nell'ordine reale (interlacciato per i superset). */
-internal data class Passo(
-    val idxEsercizio: Int,
-    val idxSerie: Int,
-    val recuperoDopo: Int,
-    val attesaPrima: Boolean,
-)
-
 /**
  * Motore dell'allenamento in corso, singleton di processo come [TimerEngine]: stato, conto alla
  * rovescia e salvataggi vivono finché vive il processo (tenuto in vita dal [TimerService]), quindi
@@ -136,8 +128,7 @@ open class MotoreAllenamento(
         scope.launch {
             _stato.collect { s ->
                 AllenamentoAttivo.aggiorna(
-                    if (!s.pronta || s.fase == Fase.COMPLETATO) null
-                    else AllenamentoAttivo.Info(s.nomeScheda, descriviEsecuzione(s))
+                    if (!s.pronta || s.fase == Fase.COMPLETATO) null else infoDi(s)
                 )
                 salvaPerRipresa(s)
             }
@@ -260,7 +251,7 @@ open class MotoreAllenamento(
             }
             // Pubblica subito lo stato (il servizio controlla che ci sia qualcosa di attivo) e avvia
             // il servizio in primo piano: conteggio, beep e vibrazione proseguono in background.
-            AllenamentoAttivo.aggiorna(AllenamentoAttivo.Info(nome, descriviEsecuzione(_stato.value)))
+            AllenamentoAttivo.aggiorna(infoDi(_stato.value))
             amb.avviaServizio()
             avviaCountdown(SEC_PREPARAZIONE) { finePreparazione() }
         }
@@ -345,7 +336,7 @@ open class MotoreAllenamento(
 
                 posizionaSu(idx)
                 // Il servizio controlla che ci sia qualcosa di attivo: lo stato va pubblicato prima.
-                AllenamentoAttivo.aggiorna(AllenamentoAttivo.Info(salvato.nomeScheda, descriviEsecuzione(_stato.value)))
+                AllenamentoAttivo.aggiorna(infoDi(_stato.value))
                 amb.avviaServizio()
                 val modalita = esercizi[passi[idx].idxEsercizio].modalita
                 val come = if (idx != salvato.indicePasso) Ripartenza.Attesa
@@ -510,6 +501,26 @@ open class MotoreAllenamento(
         if (inEsecuzione && _stato.value.pronta) terminaAllenamento()
     }
 
+    /**
+     * Pulsante della notifica. Vale solo per la serie che la notifica mostrava ([passo]): un tocco
+     * arrivato quando l'allenamento è già andato avanti (serie a tempo finita, recupero scaduto)
+     * non fa niente. Ogni azione controlla anche la fase, come i bottoni nell'app.
+     */
+    fun daNotifica(comando: ComandoNotifica, passo: Int) {
+        val s = _stato.value
+        if (!inEsecuzione || !s.pronta || s.indicePasso != passo) return
+        when (comando) {
+            ComandoNotifica.ALLENAMENTO_SALTA_PREPARAZIONE -> saltaPreparazione()
+            ComandoNotifica.ALLENAMENTO_COMPLETA -> completaSerie()
+            ComandoNotifica.ALLENAMENTO_SALTA_RECUPERO -> saltaRecupero()
+            ComandoNotifica.ALLENAMENTO_INIZIA -> iniziaProssimo()
+            else -> Unit
+        }
+    }
+
+    private fun infoDi(s: StatoEsecuzione) =
+        AllenamentoAttivo.Info(s.nomeScheda, descriviEsecuzione(s), notificaAllenamento(s))
+
     // ---------- transizioni interne ----------
 
     /**
@@ -537,7 +548,7 @@ open class MotoreAllenamento(
         val es = s.esercizi.getOrNull(passo.idxEsercizio) ?: return terminaAllenamento()
         val serie = es.serie.getOrNull(passo.idxSerie) ?: return terminaAllenamento()
         _stato.update {
-            it.copy(fase = Fase.ESECUZIONE, secondiRimanenti = 0, secondiTotali = 0, secondiTrascorsi = 0)
+            it.copy(fase = Fase.ESECUZIONE, secondiRimanenti = 0, secondiTotali = 0, secondiTrascorsi = 0, cronometro = null)
                 .conValoriIniziali()
         }
         val durata = serie.durataSec ?: 0
@@ -548,7 +559,10 @@ open class MotoreAllenamento(
                 registraPasso()
             }
             // Senza durata la serie la chiude l'utente, come il lavoro libero del Timer.
-            else -> conto.avviaInAvanti { t -> _stato.update { it.copy(secondiTrascorsi = t) } }
+            else -> {
+                _stato.update { it.copy(cronometro = CronometroNotifica(orologio.adesso(), indietro = false)) }
+                conto.avviaInAvanti { t -> _stato.update { it.copy(secondiTrascorsi = t) } }
+            }
         }
     }
 
@@ -728,57 +742,15 @@ open class MotoreAllenamento(
 
     /** Conto alla rovescia della fase corrente, con i secondi pubblicati nello stato. */
     private fun avviaCountdown(secondi: Int, alFine: () -> Unit) {
-        fineConto = orologio.adesso() + secondi * 1000L
-        _stato.update { it.copy(secondiRimanenti = secondi, secondiTotali = secondi) }
+        val fine = orologio.adesso() + secondi * 1000L
+        fineConto = fine
+        _stato.update {
+            it.copy(secondiRimanenti = secondi, secondiTotali = secondi, cronometro = CronometroNotifica(fine, indietro = true))
+        }
         conto.avvia(
             secondi,
             onSecondo = { rim -> _stato.update { it.copy(secondiRimanenti = rim) } },
             onFine = alFine
         )
     }
-}
-
-/**
- * Costruisce la sequenza reale dei passi. Esercizi con lo stesso [EsercizioEsec.gruppo] consecutivi
- * formano un superset: un set per esercizio a giro, recupero solo a fine giro, nessuna attesa interna.
- */
-internal fun costruisciPassi(esercizi: List<EsercizioEsec>): List<Passo> {
-    val passi = mutableListOf<Passo>()
-    var i = 0
-    var primoBlocco = true
-    while (i < esercizi.size) {
-        val gruppo = esercizi[i].gruppo
-        if (gruppo == null) {
-            val e = esercizi[i]
-            e.serie.indices.forEach { s ->
-                passi += Passo(
-                    idxEsercizio = i,
-                    idxSerie = s,
-                    recuperoDopo = e.serie[s].recuperoSec,
-                    attesaPrima = s == 0 && !primoBlocco
-                )
-            }
-            i++
-        } else {
-            val indici = mutableListOf(i)
-            var j = i + 1
-            while (j < esercizi.size && esercizi[j].gruppo == gruppo) { indici += j; j++ }
-            val maxSerie = indici.maxOf { esercizi[it].serie.size }
-            for (r in 0 until maxSerie) {
-                val attivi = indici.filter { r < esercizi[it].serie.size }
-                attivi.forEachIndexed { k, idx ->
-                    val ultimoDelGiro = k == attivi.lastIndex
-                    passi += Passo(
-                        idxEsercizio = idx,
-                        idxSerie = r,
-                        recuperoDopo = if (ultimoDelGiro) esercizi[idx].serie[r].recuperoSec else 0,
-                        attesaPrima = r == 0 && k == 0 && !primoBlocco
-                    )
-                }
-            }
-            i = j
-        }
-        primoBlocco = false
-    }
-    return passi
 }

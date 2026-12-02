@@ -457,11 +457,9 @@ internal fun riassuntoSerie(
         Modalita.TEMPO -> listOfNotNull(durataSec?.let { "${it}s" } ?: "—", rec).joinToString(" · ")
         Modalita.RIPETIZIONI -> {
             val rip = ripetizioni?.takeIf { it.isNotBlank() }?.let { "$it rip" } ?: "—"
-            val peso = pesoKg?.let { "${formattaPeso(it)} kg" }
+            val peso = pesoKg?.let { "${formattaKgRuota(it)} kg" }
             listOfNotNull(rip, peso, rec).joinToString(" · ")
         }
     }
 }
 
-private fun formattaPeso(kg: Float): String =
-    if (kg % 1f == 0f) kg.toInt().toString() else kg.toString()

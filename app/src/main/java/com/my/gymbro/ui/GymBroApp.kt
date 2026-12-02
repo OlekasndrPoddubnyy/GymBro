@@ -30,6 +30,8 @@ import com.my.gymbro.ui.theme.StileTitoloSchermata
 import com.my.gymbro.GymBroApplication
 import com.my.gymbro.MainActivity
 import com.my.gymbro.data.Tema
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -173,8 +175,13 @@ fun GymBroApp(
     }
 
     // Allenamento interrotto da Android (app chiusa per memoria o batteria): si chiede cosa farne.
-    val interrotto = remember(schedaInCorso) { if (schedaInCorso == null) app.ripresa.leggi() else null }
+    // La prima lettura va sul disco e il testo va decodificato: fuori dal main thread.
+    val ripresaLetta by produceState<AllenamentoSalvato?>(null, schedaInCorso) {
+        value = null
+        if (schedaInCorso == null) value = withContext(Dispatchers.IO) { app.ripresa.leggi() }
+    }
     var ripresaRimandata by remember { mutableStateOf(false) }
+    val interrotto = ripresaLetta.takeIf { schedaInCorso == null }
     if (interrotto != null && !ripresaRimandata) {
         DialogoRipresa(
             salvato = interrotto,

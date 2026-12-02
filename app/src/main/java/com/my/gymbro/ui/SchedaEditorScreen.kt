@@ -203,6 +203,7 @@ private fun ridimensionaSerie(serie: List<SerieInput>, numero: Int): List<SerieI
 
 @Composable
 private fun EsercizioEditorCard(
+    modifier: Modifier,
     dragHandleModifier: Modifier,
     e: EsercizioInScheda,
     mostraSuperset: Boolean,
@@ -212,7 +213,6 @@ private fun EsercizioEditorCard(
     onNote: (String) -> Unit,
     onSuperset: (Boolean) -> Unit,
     onRimuovi: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Card(
         modifier.fillMaxWidth().magnesite(RoundedCornerShape(20.dp)),

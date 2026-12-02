@@ -1,6 +1,7 @@
 package com.my.gymbro.data
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,7 @@ class Impostazioni(context: Context) {
     val tema: StateFlow<Tema> = _tema.asStateFlow()
 
     fun impostaTema(t: Tema) {
-        prefs.edit().putString(CHIAVE_TEMA, t.name).apply()
+        prefs.edit { putString(CHIAVE_TEMA, t.name) }
         _tema.value = t
     }
 
@@ -33,14 +34,14 @@ class Impostazioni(context: Context) {
     val figura: StateFlow<Figura> = _figura.asStateFlow()
 
     fun impostaFigura(f: Figura) {
-        prefs.edit().putString(CHIAVE_FIGURA, f.name).apply()
+        prefs.edit { putString(CHIAVE_FIGURA, f.name) }
         _figura.value = f
     }
 
     /** Versione del set di esercizi predefiniti già inserito (per il seeding incrementale). */
     var versioneSeed: Int
         get() = prefs.getInt(CHIAVE_SEED, 0)
-        set(v) = prefs.edit().putInt(CHIAVE_SEED, v).apply()
+        set(v) = prefs.edit { putInt(CHIAVE_SEED, v) }
 
     /**
      * Versione delle schede predefinite già applicata. Separata da [versioneSeed] così che
@@ -49,24 +50,24 @@ class Impostazioni(context: Context) {
      */
     var versioneSchede: Int
         get() = prefs.getInt(CHIAVE_SCHEDE, prefs.getInt(CHIAVE_SEED, 0))
-        set(v) = prefs.edit().putInt(CHIAVE_SCHEDE, v).apply()
+        set(v) = prefs.edit { putInt(CHIAVE_SCHEDE, v) }
 
     /** true quando le copie "(versione precedente)" delle schede predefinite sono già state tolte. */
     var copieSchedeEliminate: Boolean
         get() = prefs.getBoolean(CHIAVE_COPIE_ELIMINATE, false)
-        set(v) = prefs.edit().putBoolean(CHIAVE_COPIE_ELIMINATE, v).apply()
+        set(v) = prefs.edit { putBoolean(CHIAVE_COPIE_ELIMINATE, v) }
 
     /** Nomi degli esercizi predefiniti eliminati dall'utente: gli aggiornamenti del catalogo non li reinseriscono. */
     val predefinitiEliminati: Set<String>
         get() = prefs.getStringSet(CHIAVE_ELIMINATI, null)?.toSet() ?: emptySet()
 
     fun segnaPredefinitoEliminato(nome: String) {
-        prefs.edit().putStringSet(CHIAVE_ELIMINATI, predefinitiEliminati + nome).apply()
+        prefs.edit { putStringSet(CHIAVE_ELIMINATI, predefinitiEliminati + nome) }
     }
 
     /** Dopo un ripristino valgono gli esercizi eliminati del backup. */
     fun ripristinaPredefinitiEliminati(nomi: Set<String>) {
-        prefs.edit().putStringSet(CHIAVE_ELIMINATI, nomi).apply()
+        prefs.edit { putStringSet(CHIAVE_ELIMINATI, nomi) }
     }
 
     private fun leggiTema(): Tema =

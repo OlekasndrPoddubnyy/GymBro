@@ -27,6 +27,8 @@ data class StatoTimer(
     val serieCorrente: Int = 0,
     val secondiRimanenti: Int = 0,
     val secondiTrascorsi: Int = 0,    // usato nel lavoro libero (conteggio in avanti)
+    /** Il conto della fase per la notifica (null in configurazione e in attesa). */
+    val cronometro: CronometroNotifica? = null,
 ) {
     val lavoroLibero: Boolean get() = durataSec == 0
     val ultimaSerie: Boolean get() = serieCorrente >= serieTotali - 1
@@ -115,7 +117,7 @@ object TimerEngine {
                 _stato.update { it.copy(fase = FaseTimer.RECUPERO) }
                 countdown(s.recuperoSec) { prossima() }
             }
-            else -> _stato.update { it.copy(fase = FaseTimer.ATTESA) }
+            else -> _stato.update { it.copy(fase = FaseTimer.ATTESA, cronometro = null) }
         }
     }
 
@@ -126,17 +128,21 @@ object TimerEngine {
 
     private fun finisci() {
         conto.ferma()
-        _stato.update { it.copy(fase = FaseTimer.CONFIG, serieCorrente = 0, secondiRimanenti = 0, secondiTrascorsi = 0) }
+        _stato.update {
+            it.copy(fase = FaseTimer.CONFIG, serieCorrente = 0, secondiRimanenti = 0, secondiTrascorsi = 0, cronometro = null)
+        }
     }
 
     /** Conteggio in avanti per il lavoro libero; si ferma con [fineSerie], [skip] o [stop]. */
     private fun cronometro() {
-        _stato.update { it.copy(secondiRimanenti = 0, secondiTrascorsi = 0) }
+        val inizio = CronometroNotifica(System.currentTimeMillis(), indietro = false)
+        _stato.update { it.copy(secondiRimanenti = 0, secondiTrascorsi = 0, cronometro = inizio) }
         conto.avviaInAvanti { t -> _stato.update { it.copy(secondiTrascorsi = t) } }
     }
 
     private fun countdown(secondi: Int, alFine: () -> Unit) {
-        _stato.update { it.copy(secondiRimanenti = secondi) }
+        val fine = CronometroNotifica(System.currentTimeMillis() + secondi * 1000L, indietro = true)
+        _stato.update { it.copy(secondiRimanenti = secondi, cronometro = fine) }
         conto.avvia(secondi, onSecondo = { rim -> _stato.update { it.copy(secondiRimanenti = rim) } }, onFine = alFine)
     }
 }

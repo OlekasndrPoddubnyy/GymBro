@@ -2,6 +2,7 @@ package com.my.gymbro.data
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,50 +33,39 @@ class MemoriaBuddy(context: Context) {
 
     fun salva(nuovi: Map<ChiaveBuddy, ProgressoBuddy>) {
         if (nuovi.isEmpty()) return
-        val editor = prefs.edit()
-        nuovi.forEach { (k, p) ->
-            editor.putString("$PREF_PROGRESSO${k.schedaId}:${k.esercizioId}", codificaProgresso(p))
+        prefs.edit {
+            nuovi.forEach { (k, p) -> putString("$PREF_PROGRESSO${k.schedaId}:${k.esercizioId}", codificaProgresso(p)) }
         }
-        editor.apply()
         _dati.value = _dati.value.copy(progressi = _dati.value.progressi + nuovi)
     }
 
     /** [peso] null = torna al valore calcolato. */
     fun correggiSomiglianza(coppia: CoppiaEsercizi, peso: Double?) {
         val chiave = "$PREF_SOMIGLIANZA${coppia.primo}:${coppia.secondo}"
-        val editor = prefs.edit()
         val manuali = _dati.value.manuali
-        val nuovi = if (peso == null) {
-            editor.remove(chiave)
-            manuali - coppia
-        } else {
-            editor.putString(chiave, peso.toString())
-            manuali + (coppia to peso)
-        }
-        editor.apply()
+        prefs.edit { if (peso == null) remove(chiave) else putString(chiave, peso.toString()) }
+        val nuovi = if (peso == null) manuali - coppia else manuali + (coppia to peso)
         _dati.value = _dati.value.copy(manuali = nuovi)
     }
 
     fun impostazioni(i: ImpostazioniBuddy) {
-        val editor = prefs.edit()
-        fun metti(nome: String, valore: Any) {
-            editor.putString(PREF_IMPOSTAZIONE + nome, valore.toString())
+        prefs.edit {
+            fun metti(nome: String, valore: Any) = putString(PREF_IMPOSTAZIONE + nome, valore.toString())
+            metti("settimane", i.sostituzione.settimaneMax)
+            metti("stallo", i.sostituzione.sessioniStallo)
+            metti("soglia", i.sostituzione.sogliaMinima)
+            metti("rimanda", i.giorniRimanda)
+            metti("min", i.ripMin)
+            metti("max", i.ripMax)
+            metti("passo", i.passoRip)
+            metti("conferme", i.conferme)
+            metti("rapida", i.progressioneRapida)
+            metti("kgGambe", i.kgBilanciereGambe)
+            metti("kgAlto", i.kgBilanciereAlto)
+            metti("kgManubri", i.kgManubri)
+            metti("kgMacchine", i.kgMacchine)
+            metti("attrezzi", i.attrezziDisponibili.joinToString(",") { it.name })
         }
-        metti("settimane", i.sostituzione.settimaneMax)
-        metti("stallo", i.sostituzione.sessioniStallo)
-        metti("soglia", i.sostituzione.sogliaMinima)
-        metti("rimanda", i.giorniRimanda)
-        metti("min", i.ripMin)
-        metti("max", i.ripMax)
-        metti("passo", i.passoRip)
-        metti("conferme", i.conferme)
-        metti("rapida", i.progressioneRapida)
-        metti("kgGambe", i.kgBilanciereGambe)
-        metti("kgAlto", i.kgBilanciereAlto)
-        metti("kgManubri", i.kgManubri)
-        metti("kgMacchine", i.kgMacchine)
-        metti("attrezzi", i.attrezziDisponibili.joinToString(",") { it.name })
-        editor.apply()
         _dati.value = _dati.value.copy(impostazioni = i)
     }
 
@@ -92,9 +82,7 @@ class MemoriaBuddy(context: Context) {
     fun dimenticaScheda(id: Long) {
         val chiavi = _dati.value.progressi.keys.filter { it.schedaId == id }
         if (chiavi.isEmpty()) return
-        val editor = prefs.edit()
-        chiavi.forEach { editor.remove("$PREF_PROGRESSO${it.schedaId}:${it.esercizioId}") }
-        editor.apply()
+        prefs.edit { chiavi.forEach { remove("$PREF_PROGRESSO${it.schedaId}:${it.esercizioId}") } }
         _dati.value = _dati.value.copy(progressi = _dati.value.progressi - chiavi.toSet())
     }
 
@@ -104,10 +92,11 @@ class MemoriaBuddy(context: Context) {
 
     /** Sostituisce tutto con il contenuto di un backup. */
     fun ripristina(contenuto: Map<String, String>) {
-        val editor = prefs.edit().clear()
-        contenuto.forEach { (k, v) -> editor.putString(k, v) }
         // commit, non apply: subito dopo si rilegge e il ripristino deve essere già su disco.
-        editor.commit()
+        prefs.edit(commit = true) {
+            clear()
+            contenuto.forEach { (k, v) -> putString(k, v) }
+        }
         _dati.value = leggi()
     }
 

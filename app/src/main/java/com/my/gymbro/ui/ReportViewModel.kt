@@ -200,6 +200,9 @@ class ReportViewModel(private val repo: GymBroRepository) : ViewModel() {
 
 private val zona: ZoneId get() = ZoneId.systemDefault()
 
+/** Ripetizioni massime di una serie per stimarne il massimale (formula di Epley). */
+internal const val RIP_MAX_STIMA_1RM = 12
+
 private fun giornoDi(ms: Long): LocalDate =
     Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()
 
@@ -315,7 +318,9 @@ internal fun calcola(
             val stime = if (inverso) emptyList() else rs.mapNotNull { r ->
                 val p = r.pesoKg ?: return@mapNotNull null
                 val rip = r.ripetizioni ?: return@mapNotNull null
-                if (rip <= 0) null else r to p * (1f + rip / 30f)
+                // Oltre una dozzina di ripetizioni la formula gonfia il massimale: 25 × 40 kg
+                // stimerebbe più di 8 × 60 kg. Quelle serie restano nei record di peso e ripetizioni.
+                if (rip !in 1..RIP_MAX_STIMA_1RM) null else r to p * (1f + rip / 30f)
             }
             // La riga del record: miglior 1RM stimato; senza pesi, il maggior numero di ripetizioni.
             val migliore = stime.maxByOrNull { it.second }?.first

@@ -22,7 +22,10 @@ android {
     defaultConfig {
         applicationId = "com.my.gymbro"
         minSdk = 35
-        targetSdk = 36
+        // Android 17: con l'app in background i beep suonano solo da un servizio in primo piano con
+        // capacità "while-in-use". Il TimerService ce l'ha perché parte dall'app aperta (o da un tocco
+        // sulla notifica): non avviarlo da un broadcast, da un allarme o all'accensione del telefono.
+        targetSdk = 37
         // Da aumentare a OGNI APK dato a qualcuno (versionCode +1, versionName a piacere):
         // si legge in app da ⋮ › Informazioni, così si sa quale versione ha chi la usa.
         // Android rifiuta anche di installare sopra un versionCode più alto.
