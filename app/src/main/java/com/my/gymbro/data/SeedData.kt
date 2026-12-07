@@ -31,11 +31,17 @@ fun descrizioneSenzaMacchina(descrizione: String?): String? =
 
 /**
  * Esercizio predefinito.
+ * @param descrizione frase di sintesi (la sola visibile negli elenchi); segue la guida di
+ *   esecuzione completa da [guideEsecuzione]. Il testo delle versioni precedenti, che era solo la
+ *   sintesi, resta contenuto nel nuovo: [allineaCatalogo] lo aggiorna da solo. Se cambi una
+ *   sintesi, metti quella vecchia in [descrizioniSuperate].
  * @param tg nome della macchina Technogym (linea Selection/Element+): finisce come prima riga
  *   della descrizione ("Technogym: …") ed è cercabile dalla libreria.
  * @param img slug di una cartella immagini esistente da riusare quando l'esercizio non ha
  *   immagini proprie (movimento equivalente). Viene trasportato temporaneamente in
  *   [Esercizio.immaginePath] e risolto da [GymBroRepository.assicuraEserciziPredefiniti].
+ * @param chiave nome originale per un esercizio poi rinominato nel catalogo: resta la chiave
+ *   ([Esercizio.chiaveSeed]) usata da immagini, schede predefinite, muscoli e libreria già salvata.
  */
 private fun e(
     nome: String,
@@ -44,14 +50,17 @@ private fun e(
     descrizione: String,
     tg: String? = null,
     img: String? = null,
+    chiave: String? = null,
 ) = Esercizio(
     nome = nome,
     gruppoMuscolare = gruppo,
     attrezzatura = attrezzo,
-    descrizione = if (tg != null) "$PREFISSO_TECHNOGYM$tg\n$descrizione" else descrizione,
+    descrizione = descrizioneCompleta(descrizione, guideEsecuzione[nome]).let {
+        if (tg != null) "$PREFISSO_TECHNOGYM$tg\n$it" else it
+    },
     immaginePath = img,
     predefinito = true,
-    chiaveSeed = nome,
+    chiaveSeed = chiave ?: nome,
 )
 
 /**
@@ -80,6 +89,7 @@ val descrizioniSuperate: Map<String, Set<String>> = mapOf(
     "Abduzione ai cavi" to "Cavigliera al cavo basso, porta la gamba lateralmente verso l'esterno.",
     "Ponte glutei a corpo libero" to "A terra, solleva il bacino contraendo i glutei, senza pesi.",
     "Crunch ai cavi" to "In ginocchio sotto il cavo alto, fletti il busto verso il basso contraendo l'addome.",
+    "Cobra" to "A pancia in giù, mani sotto le spalle: solleva il petto distendendo le braccia quanto basta, bacino a terra. Allunga addome e lombari.",
 ).mapValues { setOf(it.value) }
 
 fun eserciziPredefiniti(): List<Esercizio> = listOf(
@@ -88,7 +98,7 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Panca inclinata con bilanciere", PETTO, BILANCIERE, "Su panca inclinata 30-45°, abbassa il bilanciere alla parte alta del petto e spingi fino a braccia distese."),
     e("Panca declinata con bilanciere", PETTO, BILANCIERE, "Su panca declinata con le gambe bloccate, abbassa il bilanciere alla parte bassa del petto e spingi in alto."),
     e("Floor press con bilanciere", PETTO, BILANCIERE, "Sdraiato a terra, spingi il bilanciere dal petto: i gomiti toccano il pavimento e limitano l'escursione, utile per tricipiti e lockout."),
-    e("Panca inclinata manubri", PETTO, MANUBRI, "Su panca inclinata, spingi i manubri verso l'alto fino a unirli, poi scendi in controllo."),
+    e("Panca inclinata con manubri", PETTO, MANUBRI, "Su panca inclinata, spingi i manubri verso l'alto fino a unirli, poi scendi in controllo.", chiave = "Panca inclinata manubri"),
     e("Panca piana con manubri", PETTO, MANUBRI, "Sdraiato, spingi i due manubri dal petto verso l'alto controllando l'apertura in basso."),
     e("Panca declinata con manubri", PETTO, MANUBRI, "Su panca declinata, distendi i manubri verso l'alto per la parte bassa del petto."),
     e("Squeeze press con manubri", PETTO, MANUBRI, "Sdraiato, premi i manubri uno contro l'altro sopra il petto e spingili in alto senza mai separarli: tensione costante sui pettorali.", img = "panca_piana_con_manubri"),
@@ -101,7 +111,9 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Pectoral machine", PETTO, MACCHINA, "Seduto, chiudi le braccia davanti al petto contro i cuscinetti e riapri lentamente.", tg = "Pectoral"),
     e("Panca piana al multipower", PETTO, MACCHINA, "Panca sotto il bilanciere guidato: abbassalo al petto e spingi in alto. Più stabile della panca libera, utile senza assistente.", tg = "Multipower", img = "panca_piana"),
     e("Panca inclinata al multipower", PETTO, MACCHINA, "Panca inclinata 30° sotto il bilanciere guidato, scendi alla parte alta del petto e spingi.", tg = "Multipower", img = "panca_inclinata_con_bilanciere"),
-    e("Croci ai cavi", PETTO, CAVI, "Tra i cavi alti, porta le maniglie davanti al petto ad arco e controlla il ritorno."),
+    e("Panca declinata al multipower", PETTO, MACCHINA, "Panca declinata sotto il bilanciere guidato: abbassalo alla parte bassa del petto e spingi in alto.", tg = "Multipower", img = "panca_declinata_con_bilanciere"),
+    e("Croci ai cavi alti", PETTO, CAVI, "Tra i cavi alti, porta le maniglie davanti al petto ad arco e controlla il ritorno.", chiave = "Croci ai cavi"),
+    e("Croci ai cavi su panca piana", PETTO, CAVI, "Panca piana tra i due cavi bassi: apri e chiudi le braccia ad arco sopra il petto, con tensione costante anche in alto.", img = "croci_su_panca_piana"),
     e("Croci ai cavi bassi", PETTO, CAVI, "Dai cavi bassi, porta le maniglie verso l'alto e al centro per il petto alto."),
     e("Croci ai cavi a metà altezza", PETTO, CAVI, "Cavi all'altezza del petto: porta le maniglie avanti ad arco fino a unirle, stringi 1 secondo e torna lento.", img = "croci_ai_cavi"),
     e("Croci ai cavi a un braccio", PETTO, CAVI, "Di fianco al cavo, porta una maniglia ad arco davanti al petto oltre la linea centrale; un lato alla volta.", img = "croci_ai_cavi"),
@@ -120,8 +132,10 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Rematore presa inversa", SCHIENA, BILANCIERE, "Come il rematore ma con presa supina, per coinvolgere di più dorso basso e bicipiti."),
     e("Rematore Pendlay", SCHIENA, BILANCIERE, "Busto parallelo a terra, ogni ripetizione parte da fermo col bilanciere a terra: tira esplosivo verso lo sterno e riappoggia.", img = "rematore_con_bilanciere"),
     e("Rematore T-bar", SCHIENA, BILANCIERE, "Bilanciere ancorato a terra (landmine) con maniglia a V: busto inclinato, tira l'estremità verso il petto stringendo le scapole."),
+    e("Rematore al multipower", SCHIENA, MACCHINA, "Busto inclinato sotto il bilanciere guidato: tira la barra verso l'addome stringendo le scapole e riabbassa lento.", tg = "Multipower", img = "rematore_con_bilanciere"),
     e("Rematore con manubrio", SCHIENA, MANUBRI, "Con un ginocchio sulla panca, tira il manubrio verso il fianco portando il gomito indietro."),
     e("Rematore con due manubri", SCHIENA, MANUBRI, "In piedi, busto inclinato e schiena dritta: tira i due manubri verso i fianchi insieme, stringi le scapole e scendi lento.", img = "rematore_con_manubrio"),
+    e("Stacco da terra con manubri", SCHIENA, MANUBRI, "Manubri ai lati dei piedi: con schiena dritta solleva i manubri estendendo gambe e anche fino in piedi, poi scendi controllando.", img = "stacco_da_terra"),
     e("Rematore su panca inclinata con manubri", SCHIENA, MANUBRI, "Petto appoggiato su una panca inclinata 30-45°: tira i manubri verso i fianchi senza usare la zona lombare."),
     e("Lat machine", SCHIENA, MACCHINA, "Seduto, tira la barra alta verso il petto stringendo le scapole, poi risali in controllo.", tg = "Lat Machine"),
     e("Lat machine presa inversa", SCHIENA, MACCHINA, "Tira la barra al petto con presa supina e stretta, enfatizzando la parte bassa del dorso.", tg = "Lat Machine"),
@@ -143,6 +157,7 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Trazioni presa neutra", SCHIENA, CORPO_LIBERO, "Trazioni alle maniglie parallele (palmi affrontati): presa più comoda per spalle e gomiti.", img = "trazioni_alla_sbarra"),
     e("Australian pull-up", SCHIENA, CORPO_LIBERO, "Sotto una barra bassa e corpo teso, tirati verso la barra mantenendo il corpo in linea."),
     e("Superman", SCHIENA, CORPO_LIBERO, "A pancia in giù, braccia distese avanti: solleva insieme braccia, petto e gambe di pochi centimetri, tieni 2 secondi e scendi."),
+    e("Dead hang alla sbarra", SCHIENA, CORPO_LIBERO, "Resta appeso alla sbarra a braccia distese il più a lungo possibile: rinforza la presa e decomprime la schiena.", img = "trazioni_alla_sbarra"),
 
     // ---------- SPALLE ----------
     e("Lento avanti", SPALLE, BILANCIERE, "In piedi, glutei e addome contratti: spingi il bilanciere dalle clavicole sopra la testa fino a braccia distese, senza inarcare la schiena."),
@@ -154,9 +169,12 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Arnold press", SPALLE, MANUBRI, "Parti con i manubri davanti alle spalle e i palmi verso di te: spingi sopra la testa ruotando i polsi fino ad avere i palmi in avanti, poi torna invertendo il movimento."),
     e("Alzate laterali", SPALLE, MANUBRI, "Solleva i manubri lateralmente fino all'altezza delle spalle, gomiti leggermente piegati."),
     e("Alzate frontali", SPALLE, MANUBRI, "Solleva i manubri davanti a te fino all'altezza delle spalle, per il deltoide anteriore."),
+    e("Alzate frontali con bilanciere", SPALLE, BILANCIERE, "Bilanciere davanti alle cosce con presa prona: sollevalo a braccia quasi tese fino all'altezza delle spalle, per il deltoide anteriore.", img = "alzate_frontali"),
     e("Alzate posteriori", SPALLE, MANUBRI, "Busto inclinato in avanti, apri le braccia all'indietro per il deltoide posteriore."),
+    e("Alzate posteriori su panca inclinata con manubri", SPALLE, MANUBRI, "Petto appoggiato su una panca inclinata: apri i manubri lateralmente all'indietro per il deltoide posteriore, senza slancio.", img = "alzate_posteriori"),
     e("Tirate al mento con manubri", SPALLE, MANUBRI, "Manubri davanti alle cosce: tirali verso il petto alto con i gomiti che salgono sopra i polsi, senza superare l'altezza delle spalle.", img = "tirate_al_mento_con_bilanciere"),
     e("Scrollate con manubri", SPALLE, MANUBRI, "Solleva le spalle verso l'alto con i manubri ai fianchi, per i trapezi."),
+    e("Scrollate al multipower", SPALLE, MACCHINA, "Bilanciere guidato davanti alle cosce: solleva le spalle verso le orecchie, tieni 1 secondo e scendi.", tg = "Multipower", img = "scrollate_con_bilanciere"),
     e("Shoulder press alla macchina", SPALLE, MACCHINA, "Seduto, spingi le maniglie sopra la testa fino a distendere le braccia.", tg = "Shoulder Press"),
     e("Lento avanti al multipower", SPALLE, MACCHINA, "Seduto su panca a schienale verticale sotto il bilanciere guidato: spingi dalle spalle sopra la testa.", tg = "Multipower", img = "lento_avanti"),
     e("Alzate laterali alla macchina", SPALLE, MACCHINA, "Apri le braccia lateralmente contro i cuscinetti per i deltoidi laterali.", tg = "Delts Machine", img = "alzate_laterali"),
@@ -181,6 +199,7 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Curl alternato", BICIPITI, MANUBRI, "Curl con manubri sollevando un braccio alla volta."),
     e("Curl a martello", BICIPITI, MANUBRI, "Curl con manubri a presa neutra (palmi affrontati), per brachiale e avambraccio."),
     e("Curl concentrato", BICIPITI, MANUBRI, "Seduto, gomito appoggiato all'interno coscia, fletti il manubrio isolando il bicipite."),
+    e("Curl concentrato ai cavi", BICIPITI, CAVI, "Seduto o in ginocchio davanti al cavo basso, gomito appoggiato alla coscia: fletti la maniglia isolando il bicipite.", img = "curl_concentrato"),
     e("Curl su panca inclinata", BICIPITI, MANUBRI, "Seduto su panca inclinata, braccia in basso, fletti i manubri allungando il bicipite."),
     e("Curl Zottman", BICIPITI, MANUBRI, "Sali con i palmi in su, in alto ruota i polsi e scendi lento con i palmi in giù: bicipiti in salita, avambracci in discesa.", img = "curl_con_manubri"),
     e("Curl a ragno", BICIPITI, MANUBRI, "Petto appoggiato su una panca inclinata, braccia che pendono verticali: fletti i manubri senza muovere i gomiti."),
@@ -190,14 +209,18 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Curl a martello ai cavi", BICIPITI, CAVI, "Con corda al cavo basso, curl a presa neutra per brachiale e avambraccio."),
     e("Curl ai cavi alti", BICIPITI, CAVI, "Tra due cavi alti, braccia aperte all'altezza delle spalle: fletti i gomiti portando le maniglie verso le tempie."),
     e("Curl Bayesian ai cavi", BICIPITI, CAVI, "Di spalle al cavo basso, braccio leggermente dietro al corpo: fletti il gomito. Il bicipite lavora in allungamento.", img = "curl_ai_cavi"),
+    e("Curl dei polsi con bilanciere", BICIPITI, BILANCIERE, "Avambracci appoggiati sulle cosce o su una panca, palmi in su: fletti i polsi sollevando il bilanciere, per i flessori dell'avambraccio."),
+    e("Curl inverso dei polsi con manubri", BICIPITI, MANUBRI, "Avambracci appoggiati, palmi in giù: estendi i polsi sollevando i manubri, per gli estensori dell'avambraccio."),
 
     // ---------- TRICIPITI ----------
     e("Distensioni presa stretta", TRICIPITI, BILANCIERE, "Su panca, presa alla larghezza delle spalle: abbassa il bilanciere al petto basso con i gomiti vicini al corpo e spingi, enfatizzando i tricipiti."),
     e("French press", TRICIPITI, BILANCIERE, "Sdraiato su panca, braccia verticali: piega solo i gomiti portando il bilanciere verso la fronte, poi distendi senza muovere le braccia."),
     e("French press con manubri", TRICIPITI, MANUBRI, "Sdraiato con un manubrio per mano a presa neutra: piega i gomiti portando i manubri ai lati della testa e distendi.", img = "french_press"),
+    e("French press ai cavi", TRICIPITI, CAVI, "Sdraiato su una panca con la testa verso il cavo basso e la barra in mano: piega solo i gomiti verso la fronte e distendi.", img = "french_press"),
     e("Estensioni sopra la testa con manubrio", TRICIPITI, MANUBRI, "Porta un manubrio dietro la nuca e distendi le braccia in alto."),
+    e("Estensioni sopra la testa con bilanciere EZ", TRICIPITI, BILANCIERE, "Seduto con schienale, bilanciere EZ sopra la testa: piega i gomiti portandolo dietro la nuca e distendi.", img = "estensioni_sopra_la_testa_con_manubrio"),
     e("Kickback con manubri", TRICIPITI, MANUBRI, "Busto inclinato e gomito fermo, distendi l'avambraccio all'indietro per il tricipite."),
-    e("Pushdown ai cavi", TRICIPITI, CAVI, "Dal cavo alto con corda, spingi le mani verso il basso distendendo i gomiti."),
+    e("Pushdown ai cavi con corda", TRICIPITI, CAVI, "Dal cavo alto con corda, spingi le mani verso il basso distendendo i gomiti.", chiave = "Pushdown ai cavi"),
     e("Pushdown ai cavi con barra", TRICIPITI, CAVI, "Pushdown con barra dritta, gomiti ai fianchi, distendi verso il basso."),
     e("Pushdown presa inversa", TRICIPITI, CAVI, "Pushdown con presa supina per enfatizzare il capo mediale del tricipite."),
     e("Pushdown a un braccio ai cavi", TRICIPITI, CAVI, "Maniglia singola al cavo alto: gomito incollato al fianco, distendi il braccio verso il basso. Un lato alla volta.", img = "pushdown_ai_cavi"),
@@ -230,18 +253,24 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Affondi in camminata", GAMBE, MANUBRI, "Affondi avanzando un passo dopo l'altro con i manubri ai fianchi."),
     e("Bulgarian split squat", GAMBE, MANUBRI, "Piede posteriore su una panca, piega la gamba avanti fino in basso e risali, con manubri."),
     e("Step-up con manubri", GAMBE, MANUBRI, "Sali su un rialzo spingendo con la gamba sopra, alternando, con manubri ai fianchi."),
+    e("Step-up a corpo libero", GAMBE, CORPO_LIBERO, "Sali su un rialzo spingendo con la gamba sopra e scendi controllando, senza pesi.", img = "step_up_con_manubri"),
     e("Stacco rumeno con manubri", GAMBE, MANUBRI, "Manubri davanti alle cosce, ginocchia morbide: scendi spingendo il bacino indietro con schiena dritta, poi risali stringendo i glutei.", img = "stacco_rumeno"),
     e("Leg press", GAMBE, MACCHINA, "Seduto alla pressa, spingi la pedana distendendo le gambe senza bloccare le ginocchia.", tg = "Leg Press"),
-    e("Pressa 45°", GAMBE, MACCHINA, "Alla pressa inclinata 45°, spingi la pedana in alto e controlla la discesa."),
+    e("Leg press a una gamba", GAMBE, MACCHINA, "Alla pressa con un piede solo al centro della pedana: scendi in controllo e spingi, per lavorare una gamba alla volta.", tg = "Leg Press", img = "leg_press"),
+    e("Pressa 45°", GAMBE, MACCHINA,"Alla pressa inclinata 45°, spingi la pedana in alto e controlla la discesa."),
     e("Hack squat alla macchina", GAMBE, MACCHINA, "Spalle sotto i cuscinetti, accosciati lungo la guida e risali, per i quadricipiti."),
     e("Leg extension", GAMBE, MACCHINA, "Seduto, distendi le gambe sollevando il rullo per isolare i quadricipiti.", tg = "Leg Extension"),
     e("Leg curl sdraiato", GAMBE, MACCHINA, "Prono alla macchina, fletti le gambe portando i talloni ai glutei per i femorali.", tg = "Prone Leg Curl"),
     e("Leg curl seduto", GAMBE, MACCHINA, "Seduto, spingi il rullo verso il basso flettendo le ginocchia per i femorali.", tg = "Leg Curl"),
+    e("Leg curl in piedi alla macchina", GAMBE, MACCHINA, "In piedi alla macchina, rullo dietro la caviglia: porta il tallone verso il gluteo con una gamba alla volta, coscia ferma.", img = "leg_curl_seduto"),
+    e("Glute ham raise", GAMBE, MACCHINA, "Alla panca GHD con i piedi bloccati: dal busto orizzontale tirati su piegando le ginocchia, con femorali e glutei."),
     e("Adductor machine", GAMBE, MACCHINA, "Seduto, chiudi le gambe contro la resistenza per gli adduttori (interno coscia), poi riapri lentamente.", tg = "Adductor"),
     e("Multi hip adduzione", GAMBE, MACCHINA, "In piedi alla Multi Hip, rullo all'interno del ginocchio: porta la gamba verso e oltre la linea centrale, poi torna lento.", tg = "Multi Hip"),
     e("Multi hip flessione dell'anca", GAMBE, MACCHINA, "In piedi alla Multi Hip, rullo sopra il ginocchio: solleva la coscia in avanti fino all'altezza dell'anca, busto fermo.", tg = "Multi Hip"),
     e("Squat al multipower", GAMBE, MACCHINA, "Squat guidato al multipower (Smith) per maggiore stabilità del movimento.", tg = "Multipower"),
     e("Affondi al multipower", GAMBE, MACCHINA, "Bilanciere guidato sulle spalle, piedi sfalsati: scendi in verticale col ginocchio dietro verso terra e risali.", tg = "Multipower", img = "affondi_con_bilanciere"),
+    e("Stacco rumeno al multipower", GAMBE, MACCHINA, "Bilanciere guidato davanti alle cosce: spingi il bacino indietro con schiena dritta lungo la guida e risali stringendo i glutei.", tg = "Multipower", img = "stacco_rumeno"),
+    e("Bulgarian split squat al multipower", GAMBE, MACCHINA, "Bilanciere guidato sulle spalle e piede dietro su una panca: scendi in verticale con la gamba davanti e risali.", tg = "Multipower", img = "bulgarian_split_squat"),
     e("Leg curl ai cavi", GAMBE, CAVI, "Cavigliera al cavo basso, in piedi di fronte alla colonna: porta il tallone verso il gluteo tenendo la coscia ferma."),
     e("Adduzione ai cavi", GAMBE, CAVI, "Cavigliera al cavo basso dal lato interno: porta la gamba verso e oltre l'altra, poi torna controllando."),
     e("Stacco rumeno ai cavi", GAMBE, CAVI, "Barra al cavo basso davanti a te: piega le anche con schiena dritta e ginocchia morbide, risali stringendo i glutei."),
@@ -254,12 +283,16 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Nordic curl", GAMBE, CORPO_LIBERO, "In ginocchio con i talloni bloccati, scendi lentamente in avanti col corpo dritto frenando con i femorali; aiutati con le mani."),
     e("Box jump", GAMBE, CORPO_LIBERO, "Salta a piedi uniti su un box stabile atterrando morbido in squat, poi scendi camminando."),
     e("Wall sit", GAMBE, CORPO_LIBERO, "Schiena al muro e ginocchia a 90°, mantieni la posizione isometrica più a lungo possibile."),
+    e("Cossack squat", GAMBE, CORPO_LIBERO, "Gambe molto larghe: scendi su una gamba piegata tenendo l'altra tesa con la punta in su, poi passa all'altro lato. Forza e mobilità per adduttori e anche."),
+    e("Sissy squat", GAMBE, CORPO_LIBERO, "Tenendoti a un appoggio, sali sulle punte e scendi portando le ginocchia avanti e il busto indietro in linea con le cosce, per i quadricipiti."),
+    e("Copenhagen plank", GAMBE, CORPO_LIBERO, "Plank laterale con la gamba di sopra appoggiata su una panca e quella di sotto sollevata: tieni il corpo in linea, per adduttori e obliqui.", img = "plank_laterale"),
 
     // ---------- GLUTEI ----------
     e("Hip thrust", GLUTEI, BILANCIERE, "Parte alta della schiena appoggiata alla panca e bilanciere sull'anca: spingi il bacino in alto fino ad allineare busto e cosce, stringi i glutei e scendi controllando."),
     e("Stacco sumo", GLUTEI, BILANCIERE, "Stacco a gambe larghe e punte aperte, per coinvolgere di più glutei e interno coscia."),
     e("Ponte glutei con bilanciere", GLUTEI, BILANCIERE, "Supino a terra con ginocchia piegate e bilanciere sull'anca: solleva il bacino contraendo i glutei, poi scendi lento."),
     e("Hip thrust con manubrio", GLUTEI, MANUBRI, "Spalle sulla panca e manubrio sull'anca, spingi il bacino in alto.", img = "hip_thrust"),
+    e("Hip thrust a una gamba", GLUTEI, CORPO_LIBERO, "Spalle sulla panca e un piede solo a terra: spingi il bacino in alto con una gamba, tenendolo dritto.", img = "hip_thrust"),
     e("Sumo squat con manubrio", GLUTEI, MANUBRI, "Gambe larghe e punte aperte, manubrio tenuto in verticale tra le gambe: scendi con le ginocchia in fuori e risali.", img = "goblet_squat_con_manubrio"),
     e("Stacco a una gamba con manubri", GLUTEI, MANUBRI, "In equilibrio su una gamba, piega il busto in avanti allungando l'altra gamba indietro, schiena dritta; risali stringendo il gluteo."),
     e("Hip thrust alla macchina", GLUTEI, MACCHINA, "Alla macchina, spingi il bacino contro il cuscinetto contraendo i glutei.", img = "hip_thrust"),
@@ -268,7 +301,7 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Glute machine", GLUTEI, MACCHINA, "Alla macchina dedicata, slancia la gamba all'indietro per isolare il gluteo.", tg = "Glute", img = "slanci_posteriori"),
     e("Multi hip slancio posteriore", GLUTEI, MACCHINA, "In piedi alla Multi Hip, rullo dietro al ginocchio: spingi la gamba indietro estendendo l'anca, senza inarcare la schiena.", tg = "Multi Hip", img = "slanci_posteriori"),
     e("Multi hip abduzione", GLUTEI, MACCHINA, "In piedi alla Multi Hip, rullo all'esterno del ginocchio: porta la gamba di lato verso l'esterno e torna lento.", tg = "Multi Hip"),
-    e("Kickback ai cavi", GLUTEI, CAVI, "Cavigliera al cavo basso, slancia la gamba all'indietro contraendo il gluteo."),
+    e("Kickback glutei ai cavi", GLUTEI, CAVI, "Cavigliera al cavo basso, slancia la gamba all'indietro contraendo il gluteo.", chiave = "Kickback ai cavi"),
     e("Pull-through ai cavi", GLUTEI, CAVI, "Di spalle al cavo basso con la corda tra le gambe: piegati in avanti dalle anche con schiena dritta, poi estendi spingendo il bacino in avanti e stringi i glutei."),
     e("Abduzione ai cavi", GLUTEI, CAVI, "Cavigliera al cavo basso sulla gamba più lontana dalla colonna: porta la gamba lateralmente verso l'esterno e torna lento, busto fermo."),
     e("Ponte glutei a corpo libero", GLUTEI, CORPO_LIBERO, "Supino con ginocchia piegate e piedi a terra: solleva il bacino contraendo i glutei fino ad allineare cosce e busto, poi scendi lento."),
@@ -276,9 +309,10 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Slanci posteriori", GLUTEI, CORPO_LIBERO, "A quattro zampe, slancia una gamba all'indietro e in alto contraendo il gluteo."),
     e("Clamshell", GLUTEI, CORPO_LIBERO, "Sdraiato su un fianco a ginocchia piegate, piedi uniti: apri il ginocchio di sopra come una conchiglia senza ruotare il bacino."),
     e("Fire hydrant", GLUTEI, CORPO_LIBERO, "A quattro zampe, solleva lateralmente una gamba piegata fino all'altezza dell'anca, poi torna."),
+    e("Abduzione sdraiato su un fianco", GLUTEI, CORPO_LIBERO, "Sdraiato su un fianco a gambe tese: solleva la gamba di sopra verso l'alto senza ruotare il bacino, per il gluteo medio."),
 
     // ---------- POLPACCI ----------
-    e("Calf raise", POLPACCI, MACCHINA, "In piedi alla macchina, sollevati sulle punte estendendo le caviglie, poi scendi lentamente."),
+    e("Calf raise in piedi alla macchina", POLPACCI, MACCHINA, "In piedi alla macchina, sollevati sulle punte estendendo le caviglie, poi scendi lentamente.", chiave = "Calf raise"),
     e("Calf raise seduto", POLPACCI, MACCHINA, "Seduto coi pesi sulle ginocchia, sollevati sulle punte per il soleo."),
     e("Rotary calf", POLPACCI, MACCHINA, "Seduto con la schiena appoggiata, avampiedi sulla pedana: spingi estendendo le caviglie e torna allungando bene il polpaccio.", tg = "Rotary Calf", img = "calf_raise_seduto"),
     e("Calf alla pressa", POLPACCI, MACCHINA, "Alla pressa, avampiedi sul bordo basso della pedana e gambe distese ma non bloccate: spingi con le punte estendendo le caviglie e torna in allungamento."),
@@ -286,6 +320,7 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Calf raise con bilanciere", POLPACCI, BILANCIERE, "Bilanciere sulle spalle, sollevati sulle punte e scendi lento; meglio con gli avampiedi su un rialzo.", img = "calf_raise"),
     e("Calf raise con manubri", POLPACCI, MANUBRI, "In piedi con manubri ai fianchi, sollevati sulle punte dei piedi."),
     e("Calf raise a una gamba con manubrio", POLPACCI, MANUBRI, "Avampiede su un rialzo, manubrio nella mano dello stesso lato: sollevati su una gamba sola, tieniti con l'altra mano.", img = "calf_raise_con_manubri"),
+    e("Calf raise seduto con manubri", POLPACCI, MANUBRI, "Seduto su una panca con gli avampiedi su un rialzo e i manubri appoggiati sulle ginocchia: sollevati sulle punte, per il soleo.", img = "calf_raise_seduto"),
     e("Calf raise a corpo libero", POLPACCI, CORPO_LIBERO, "Sollevati sulle punte dei piedi, meglio su un rialzo per ampliare l'escursione.", img = "calf_raise"),
 
     // ---------- CORE ----------
@@ -307,7 +342,9 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Ab wheel rollout", CORE, CORPO_LIBERO, "In ginocchio con la ruota, rotola in avanti e torna mantenendo l'addome contratto."),
     e("Dead bug", CORE, CORPO_LIBERO, "Sdraiato con braccia in alto e ginocchia a 90°: distendi braccio e gamba opposti verso terra tenendo la schiena appoggiata."),
     e("Bird dog", CORE, CORPO_LIBERO, "A quattro zampe, distendi braccio e gamba opposti in linea col busto, tieni 2 secondi e cambia lato."),
-    e("Hollow hold", CORE, CORPO_LIBERO, "Sdraiato, solleva spalle e gambe tese tenendo la zona lombare schiacciata a terra; mantieni la posizione."),
+    e("Crunch su panca declinata", CORE, CORPO_LIBERO, "Sulla panca declinata con i piedi bloccati: arrotola il busto verso le ginocchia e torna giù controllando, per l'addome.", img = "sit_up"),
+    e("Sollevamento gambe alla sedia romana", CORE, MACCHINA, "Avambracci sui cuscinetti e schiena appoggiata: porta le ginocchia (o le gambe tese) verso il petto senza dondolare.", img = "sollevamento_gambe_alla_sbarra"),
+    e("Hollow hold", CORE, CORPO_LIBERO,"Sdraiato, solleva spalle e gambe tese tenendo la zona lombare schiacciata a terra; mantieni la posizione."),
     e("Crunch alla macchina", CORE, MACCHINA, "Seduto alla macchina, fletti il busto in avanti contro la resistenza.", tg = "Abdominal Crunch"),
     e("Total abdominal", CORE, MACCHINA, "Seduto con le braccia sui cuscinetti: fletti busto e bacino insieme avvicinando sterno e ginocchia, poi torna lento.", tg = "Total Abdominal", img = "crunch_alla_macchina"),
     e("Rotazione del busto alla macchina", CORE, MACCHINA, "Seduto, ruota il tronco contro la resistenza per gli obliqui.", tg = "Rotary Torso"),
@@ -335,7 +372,10 @@ fun eserciziPredefiniti(): List<Esercizio> = listOf(
     e("Posizione del bambino", STRETCHING, CORPO_LIBERO, "In ginocchio, siediti sui talloni e allunga le braccia avanti a terra, fronte in basso. Respira lentamente: rilassa schiena e spalle."),
     e("Gatto-mucca", STRETCHING, CORPO_LIBERO, "A quattro zampe, alterna lentamente schiena tonda (espirando) e schiena inarcata (inspirando). Mobilità per la colonna."),
     e("Rotazione toracica a terra", STRETCHING, CORPO_LIBERO, "Sdraiato su un fianco con le ginocchia piegate, apri il braccio di sopra a libro verso il lato opposto seguendolo con lo sguardo. Mobilità della parte alta della schiena."),
-    e("Cobra", STRETCHING, CORPO_LIBERO, "A pancia in giù, mani sotto le spalle: solleva il petto distendendo le braccia quanto basta, bacino a terra. Allunga addome e lombari."),
+    e("Cobra", STRETCHING, CORPO_LIBERO, "A pancia in giù, mani sotto le spalle: solleva il petto distendendo le braccia quanto basta, bacino a terra. Allunga addome e petto."),
+    e("Stretching spalla a braccio incrociato", STRETCHING, CORPO_LIBERO, "Porta un braccio teso davanti al petto e con l'altro avvicinalo al corpo: allunga la parte posteriore della spalla."),
+    e("Stretching avambracci e polsi", STRETCHING, CORPO_LIBERO, "Braccio teso in avanti, con l'altra mano porta indietro le dita prima con il palmo in avanti, poi verso il basso: allunga flessori ed estensori."),
+    e("Stretching collo e trapezio", STRETCHING, CORPO_LIBERO, "Seduto o in piedi, inclina la testa di lato portando l'orecchio verso la spalla e lascia scendere l'altra spalla: allunga collo e trapezio."),
 
     // ---------- CARDIO ----------
     e("Tapis roulant", CARDIO, MACCHINA, "Cammina o corri sul tappeto regolando velocità e pendenza.", tg = "Run / Skillrun"),

@@ -138,7 +138,7 @@ class CondivisioneSchedaTest {
 
     @Test
     fun schedePredefinite_stannoInUnQrESiRileggono() {
-        val catalogo = eserciziPredefiniti().associateBy { it.nome }
+        val catalogo = eserciziPredefiniti().associateBy { it.chiaveSeed }
         for (t in schedePredefinite()) {
             var gruppo = 0
             var aperto: Int? = null

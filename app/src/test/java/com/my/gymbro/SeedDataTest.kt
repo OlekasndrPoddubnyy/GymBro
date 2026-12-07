@@ -1,7 +1,9 @@
 package com.my.gymbro
 
 import com.my.gymbro.data.descrizioneSenzaMacchina
+import com.my.gymbro.data.SEZIONI_GUIDA
 import com.my.gymbro.data.eserciziPredefiniti
+import com.my.gymbro.data.guideEsecuzione
 import com.my.gymbro.data.macchinaTechnogym
 import com.my.gymbro.data.schedePredefinite
 import com.my.gymbro.data.slugEsercizio
@@ -52,7 +54,8 @@ class SeedDataTest {
 
     @Test
     fun schedePredefinite_esistonoInCatalogoESenzaDoppioni() {
-        val nomi = seed.map { it.nome }.toSet()
+        // Le schede cercano gli esercizi per chiave di catalogo (il nome originale).
+        val nomi = seed.map { it.chiaveSeed!! }.toSet()
         for (scheda in schedePredefinite()) {
             val usati = scheda.esercizi.map { it.nomeEsercizio }
             assertEquals("${scheda.nome}: non in catalogo", emptyList<String>(), usati.filterNot { it in nomi })
@@ -64,6 +67,45 @@ class SeedDataTest {
     fun descrizioniPresenti() {
         val senza = seed.filter { descrizioneSenzaMacchina(it.descrizione).isNullOrBlank() }.map { it.nome }
         assertTrue("Esercizi senza descrizione: $senza", senza.isEmpty())
+    }
+
+    @Test
+    fun chiaviUniche() {
+        val chiavi = seed.map { it.chiaveSeed!! }
+        assertEquals("Chiavi duplicate", chiavi.distinct(), chiavi)
+        // Una chiave non può essere il nome di un altro esercizio: si confonderebbero.
+        val nomi = seed.associate { it.nome to it.chiaveSeed }
+        seed.filter { it.chiaveSeed != it.nome }
+            .forEach { assertTrue("${it.chiaveSeed} è anche un nome", it.chiaveSeed !in nomi) }
+    }
+
+    @Test
+    fun guidaCompletaPerOgniEsercizio() {
+        val nomi = seed.map { it.nome }.toSet()
+        assertEquals("Esercizi senza guida", emptySet<String>(), nomi - guideEsecuzione.keys)
+        assertEquals("Guide di esercizi non in catalogo", emptySet<String>(), guideEsecuzione.keys - nomi)
+        for ((nome, g) in guideEsecuzione) {
+            assertTrue("$nome: partenza", g.partenza.isNotBlank())
+            assertTrue("$nome: almeno 3 passi", g.passi.size >= 3 && g.passi.all { it.isNotBlank() })
+            assertTrue("$nome: respirazione", g.respirazione.isNotBlank())
+            assertTrue("$nome: almeno 2 errori", g.errori.size >= 2 && g.errori.all { it.isNotBlank() })
+            assertTrue("$nome: sicurezza", g.sicurezza.isNotBlank())
+        }
+    }
+
+    @Test
+    fun descrizioniConTutteLeSezioni() {
+        for (e in seed) {
+            val d = descrizioneSenzaMacchina(e.descrizione)!!
+            var da = 0
+            for (sezione in SEZIONI_GUIDA) {
+                val i = d.indexOf("\n\n$sezione\n", da)
+                assertTrue("${e.nome}: sezione $sezione mancante o fuori ordine", i >= 0)
+                da = i + 1
+            }
+            // La prima riga resta una sintesi breve: è quella mostrata negli elenchi.
+            assertTrue("${e.nome}: sintesi su più righe", '\n' !in d.substringBefore("\n\n"))
+        }
     }
 
     @Test

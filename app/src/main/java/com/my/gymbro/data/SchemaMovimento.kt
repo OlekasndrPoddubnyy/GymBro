@@ -15,6 +15,7 @@ private val REGOLE_MOVIMENTO: Map<GruppoMuscolare, List<Pair<String, String>>> =
         "pullover" to "pullover",
         "tirata orizzontale" to "rematore|pulley|upper back|australian",
         "tirata verticale" to "lat machine|trazioni|traction|pulldown",
+        "presa" to "dead hang",
     ),
     GruppoMuscolare.SPALLE to listOf(
         "rotazione spalla" to "rotazione",
@@ -26,6 +27,7 @@ private val REGOLE_MOVIMENTO: Map<GruppoMuscolare, List<Pair<String, String>>> =
         "spinta verticale" to "lento|press|pike|verticale",
     ),
     GruppoMuscolare.BICIPITI to listOf(
+        "polso" to "polsi",
         "flessione gomito" to "curl",
     ),
     GruppoMuscolare.TRICIPITI to listOf(
@@ -33,10 +35,10 @@ private val REGOLE_MOVIMENTO: Map<GruppoMuscolare, List<Pair<String, String>>> =
         "estensione gomito" to "french|estensioni|kickback|pushdown|tricipiti",
     ),
     GruppoMuscolare.GAMBE to listOf(
-        "flessione ginocchio" to "leg curl|nordic",
+        "flessione ginocchio" to "leg curl|nordic|glute ham",
         "stacco" to "stacco|good morning|girata",
         "estensione ginocchio" to "leg extension",
-        "adduzione" to "adductor|adduzione",
+        "adduzione" to "adductor|adduzione|copenhagen",
         "flessione anca" to "flessione dell",
         "affondo" to "affondi|split|step-up",
         "salto" to "jump",

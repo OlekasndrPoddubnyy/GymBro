@@ -95,7 +95,7 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     // ---------- Schiena ----------
     "stacco da terra" to mc(p(GLUTEI, FEMORALI, LOMBARI), p(QUADRICIPITI, TRAPEZIO, DORSALI, AVAMBRACCI)),
     "rematore con bilanciere" to mc(p(DORSALI, TRAPEZIO), p(BICIPITI, DELTOIDI_POST, LOMBARI)),
-    "rematore presa inversa" to mc(p(DORSALI), p(BICIPITI, TRAPEZIO, LOMBARI)),
+    "rematore presa inversa" to mc(p(DORSALI), p(BICIPITI, TRAPEZIO, DELTOIDI_POST, LOMBARI)),
     "rematore con manubrio" to mc(p(DORSALI), p(BICIPITI, DELTOIDI_POST, TRAPEZIO)),
     "lat machine" to mc(p(DORSALI), p(BICIPITI, DELTOIDI_POST, TRAPEZIO)),
     "lat machine presa inversa" to mc(p(DORSALI, BICIPITI), p(TRAPEZIO)),
@@ -110,7 +110,7 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     "trazioni alla sbarra" to mc(p(DORSALI), p(BICIPITI, AVAMBRACCI, ADDOME)),
     "trazioni presa inversa" to mc(p(DORSALI, BICIPITI), p(AVAMBRACCI)),
     "trazioni presa larga" to mc(p(DORSALI), p(BICIPITI, DELTOIDI_POST)),
-    "australian pull-up" to mc(p(DORSALI, TRAPEZIO), p(BICIPITI, ADDOME)),
+    "australian pull-up" to mc(p(DORSALI, TRAPEZIO), p(BICIPITI, DELTOIDI_POST, ADDOME)),
     // ---------- Spalle ----------
     "lento avanti" to mc(p(DELTOIDI_ANT), p(DELTOIDI_LAT, TRICIPITI, TRAPEZIO, ADDOME)),
     "tirate al mento con bilanciere" to mc(p(DELTOIDI_LAT, TRAPEZIO), p(DELTOIDI_ANT, BICIPITI)),
@@ -128,7 +128,7 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     "alzate posteriori ai cavi" to mc(p(DELTOIDI_POST), p(TRAPEZIO)),
     "tirate al mento ai cavi" to mc(p(DELTOIDI_LAT, TRAPEZIO), p(DELTOIDI_ANT, BICIPITI)),
     "face pull ai cavi" to mc(p(DELTOIDI_POST, TRAPEZIO), p(CUFFIA)),
-    "pike push-up" to mc(p(DELTOIDI_ANT), p(TRICIPITI, PETTO)),
+    "pike push-up" to mc(p(DELTOIDI_ANT, TRICIPITI), p(DELTOIDI_LAT, TRAPEZIO, PETTO)),
     // ---------- Bicipiti ----------
     "curl con bilanciere" to mc(p(BICIPITI), p(AVAMBRACCI)),
     "curl con bilanciere ez" to mc(p(BICIPITI), p(AVAMBRACCI)),
@@ -181,7 +181,7 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     "wall sit" to mc(p(QUADRICIPITI), p(GLUTEI)),
     // ---------- Glutei ----------
     "hip thrust" to mc(p(GLUTEI), p(FEMORALI)),
-    "stacco sumo" to mc(p(GLUTEI, ADDUTTORI, QUADRICIPITI), p(FEMORALI, LOMBARI)),
+    "stacco sumo" to mc(p(GLUTEI, ADDUTTORI, QUADRICIPITI), p(FEMORALI, LOMBARI, TRAPEZIO, AVAMBRACCI)),
     "ponte glutei con bilanciere" to mc(p(GLUTEI), p(FEMORALI)),
     "hip thrust con manubrio" to mc(p(GLUTEI), p(FEMORALI)),
     "hip thrust alla macchina" to mc(p(GLUTEI), p(FEMORALI)),
@@ -225,7 +225,7 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     "posizione del bambino" to mc(p(LOMBARI, DORSALI), p(GLUTEI)),
     "gatto-mucca" to mc(p(LOMBARI), p(ADDOME)),
     "rotazione toracica a terra" to mc(p(OBLIQUI, PETTO), p(DORSALI)),
-    "cobra" to mc(p(ADDOME), p(LOMBARI)),
+    "cobra" to mc(p(ADDOME), p(PETTO)),
     // ---------- Cardio ----------
     "tapis roulant" to mc(p(QUADRICIPITI, POLPACCI), p(GLUTEI, FEMORALI)),
     "cyclette" to mc(p(QUADRICIPITI), p(GLUTEI, FEMORALI, POLPACCI)),
@@ -260,7 +260,7 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     "rematore su panca inclinata con manubri" to mc(p(DORSALI, TRAPEZIO), p(BICIPITI, DELTOIDI_POST)),
     "vertical traction" to mc(p(DORSALI), p(BICIPITI, DELTOIDI_POST, TRAPEZIO)),
     "upper back alla macchina" to mc(p(TRAPEZIO, DELTOIDI_POST), p(DORSALI, BICIPITI)),
-    "lower back alla macchina" to mc(p(LOMBARI), p(GLUTEI)),
+    "lower back alla macchina" to mc(p(LOMBARI), p(GLUTEI, FEMORALI)),
     "rematore a un braccio ai cavi" to mc(p(DORSALI), p(BICIPITI, DELTOIDI_POST, OBLIQUI)),
     "trazioni presa neutra" to mc(p(DORSALI), p(BICIPITI, AVAMBRACCI)),
     "superman" to mc(p(LOMBARI), p(GLUTEI, DELTOIDI_POST)),
@@ -349,6 +349,47 @@ private val MUSCOLI_PER_ESERCIZIO: Map<String, MuscoliCoinvolti> = mapOf(
     "stepper" to mc(p(GLUTEI, QUADRICIPITI), p(POLPACCI)),
     "ergometro per braccia" to mc(p(DELTOIDI_ANT, DORSALI), p(BICIPITI, TRICIPITI)),
     "skip a ginocchia alte" to mc(p(QUADRICIPITI, POLPACCI), p(ADDOME, GLUTEI)),
+
+    // ========== Esercizi aggiunti (seed v14) ==========
+    "dead hang alla sbarra" to mc(p(AVAMBRACCI), p(DORSALI, TRAPEZIO)),
+    "alzate posteriori su panca inclinata con manubri" to mc(p(DELTOIDI_POST), p(TRAPEZIO)),
+    "curl dei polsi con bilanciere" to mc(p(AVAMBRACCI)),
+    "curl inverso dei polsi con manubri" to mc(p(AVAMBRACCI)),
+    "leg press a una gamba" to mc(p(QUADRICIPITI, GLUTEI), p(FEMORALI, ADDUTTORI)),
+    "glute ham raise" to mc(p(FEMORALI, GLUTEI), p(POLPACCI, LOMBARI)),
+    "cossack squat" to mc(p(QUADRICIPITI, ADDUTTORI, GLUTEI), p(FEMORALI)),
+    "sissy squat" to mc(p(QUADRICIPITI), p(ADDOME)),
+    "copenhagen plank" to mc(p(ADDUTTORI, OBLIQUI), p(ADDOME)),
+    "crunch su panca declinata" to mc(p(ADDOME), p(OBLIQUI, QUADRICIPITI)),
+    "sollevamento gambe alla sedia romana" to mc(p(ADDOME), p(QUADRICIPITI, OBLIQUI)),
+    "stretching spalla a braccio incrociato" to mc(p(DELTOIDI_POST), p(TRAPEZIO)),
+    "stretching avambracci e polsi" to mc(p(AVAMBRACCI)),
+    "stretching collo e trapezio" to mc(p(TRAPEZIO)),
+
+    // Varianti su attrezzatura diversa (seed v14)
+    "panca declinata al multipower" to mc(p(PETTO), p(TRICIPITI)),
+    "croci ai cavi su panca piana" to mc(p(PETTO), p(DELTOIDI_ANT)),
+    "rematore al multipower" to mc(p(DORSALI, TRAPEZIO), p(BICIPITI, DELTOIDI_POST, LOMBARI)),
+    "stacco da terra con manubri" to mc(p(GLUTEI, FEMORALI, LOMBARI), p(QUADRICIPITI, TRAPEZIO, AVAMBRACCI)),
+    "alzate frontali con bilanciere" to mc(p(DELTOIDI_ANT), p(PETTO)),
+    "scrollate al multipower" to mc(p(TRAPEZIO), p(AVAMBRACCI)),
+    "curl concentrato ai cavi" to mc(p(BICIPITI)),
+    "french press ai cavi" to mc(p(TRICIPITI)),
+    "estensioni sopra la testa con bilanciere ez" to mc(p(TRICIPITI)),
+    "step-up a corpo libero" to mc(p(QUADRICIPITI, GLUTEI), p(POLPACCI)),
+    "leg curl in piedi alla macchina" to mc(p(FEMORALI), p(POLPACCI)),
+    "stacco rumeno al multipower" to mc(p(FEMORALI, GLUTEI), p(LOMBARI)),
+    "bulgarian split squat al multipower" to mc(p(QUADRICIPITI, GLUTEI), p(FEMORALI)),
+    "hip thrust a una gamba" to mc(p(GLUTEI), p(FEMORALI)),
+    "abduzione sdraiato su un fianco" to mc(p(GLUTEI)),
+    "calf raise seduto con manubri" to mc(p(POLPACCI)),
+
+    // Nomi nuovi di esercizi rinominati (la chiave resta il nome originale, sopra).
+    "panca inclinata con manubri" to mc(p(PETTO, DELTOIDI_ANT), p(TRICIPITI)),
+    "croci ai cavi alti" to mc(p(PETTO), p(DELTOIDI_ANT)),
+    "pushdown ai cavi con corda" to mc(p(TRICIPITI)),
+    "kickback glutei ai cavi" to mc(p(GLUTEI), p(FEMORALI)),
+    "calf raise in piedi alla macchina" to mc(p(POLPACCI)),
 )
 
 /**

@@ -151,4 +151,49 @@ class CatalogoTest {
         assertTrue(nomeGiaUsato("curl con manubri", libreria, escludiId = 1))
         assertFalse(nomeGiaUsato("Panca inclinata", libreria))
     }
+
+    @Test
+    fun descrizioniBreviDellaVersionePrecedente_passanoAllaGuidaCompleta() {
+        // Fino alla v13 la descrizione era solo la frase di sintesi (con l'eventuale riga Technogym).
+        val catalogoReale = eserciziPredefiniti()
+        // Libreria salvata con il nome originale (chiave) e la sola frase di sintesi.
+        val libreria = catalogoReale.mapIndexed { i, e ->
+            e.copy(id = i + 1L, nome = e.chiaveSeed!!, descrizione = e.descrizione!!.substringBefore("\n\n"))
+        }
+        val piano = allineaCatalogo(libreria, catalogoReale, emptySet(), emptySet())
+        assertTrue(piano.daInserire.isEmpty())
+        assertEquals(catalogoReale.size, piano.daAggiornare.size)
+        val attese = catalogoReale.associateBy { it.chiaveSeed }
+        piano.daAggiornare.forEach {
+            val seed = attese.getValue(it.chiaveSeed)
+            assertEquals(seed.descrizione, it.descrizione)
+            assertEquals("i rinominati nel catalogo prendono il nome nuovo", seed.nome, it.nome)
+        }
+    }
+
+    @Test
+    fun rinominatoNelCatalogo_tieneIlNomeSceltoDallUtente() {
+        val seed = eserciziPredefiniti().single { it.nome == "Croci ai cavi alti" }
+        assertEquals("Croci ai cavi", seed.chiaveSeed)
+        val libreria = listOf(seed.copy(id = 1, nome = "Croci mie"))
+        val piano = allineaCatalogo(libreria, listOf(seed), emptySet(), emptySet())
+        assertTrue(piano.daInserire.isEmpty())
+        assertTrue(piano.daAggiornare.isEmpty())
+    }
+
+    @Test
+    fun rinominatoNelCatalogo_nomeNuovoGiaUsato_restaQuelloVecchio() {
+        val seed = eserciziPredefiniti().single { it.nome == "Croci ai cavi alti" }
+        val mio = Esercizio(id = 2, nome = "Croci ai cavi alti", gruppoMuscolare = GruppoMuscolare.PETTO, attrezzatura = Attrezzatura.CAVI)
+        val libreria = listOf(seed.copy(id = 1, nome = "Croci ai cavi"), mio)
+        val piano = allineaCatalogo(libreria, listOf(seed), emptySet(), emptySet())
+        assertTrue(piano.daAggiornare.none { it.nome == "Croci ai cavi alti" && it.id == 1L })
+    }
+
+    @Test
+    fun descrizioneScrittaDallUtente_nonSiSovrascriveConLaGuida() {
+        val catalogoReale = eserciziPredefiniti().filter { it.nome == "Panca piana" }
+        val libreria = listOf(catalogoReale.single().copy(id = 1, chiaveSeed = "Panca piana", descrizione = "La mia tecnica"))
+        assertTrue(allineaCatalogo(libreria, catalogoReale, emptySet(), emptySet()).daAggiornare.isEmpty())
+    }
 }

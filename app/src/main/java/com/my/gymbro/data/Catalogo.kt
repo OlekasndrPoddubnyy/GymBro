@@ -46,7 +46,8 @@ class AllineamentoCatalogo(val daInserire: List<Esercizio>, val daAggiornare: Li
  * Confronta la [libreria] con il [catalogo]:
  *  - un esercizio del catalogo che manca si inserisce, salvo che l'utente l'abbia eliminato
  *    ([eliminati], per chiave) o che abbia già un esercizio con lo stesso nome;
- *  - uno presente tiene il nome scelto dall'utente; si completano descrizione e immagine
+ *  - uno presente tiene il nome scelto dall'utente (se teneva quello originale e il catalogo
+ *    l'ha rinominato, prende il nuovo); si completano descrizione e immagine
  *    (da assets, [assetSlugs]) e si aggiorna una descrizione mai modificata dall'utente;
  *  - un predefinito senza chiave (rinominato prima che le chiavi esistessero) che corrisponde a un
  *    solo esercizio mancante del catalogo, per gruppo, attrezzo e descrizione o immagine, lo
@@ -102,8 +103,17 @@ fun allineaCatalogo(
             else -> attuale.descrizione
         }
         val img = if (attuale.immaginePath.isNullOrBlank()) pathAsset else attuale.immaginePath
-        if (adottato || descr != attuale.descrizione || img != attuale.immaginePath) {
-            aggiornati += attuale.copy(descrizione = descr, immaginePath = img)
+        // Esercizio rinominato nel catalogo: prende il nuovo nome solo se l'utente teneva quello
+        // originale e il nuovo non è già usato da un altro esercizio.
+        val nome = if (attuale.nome == chiave && seed.nome != chiave &&
+            normalizzaNome(seed.nome) !in nomiOccupati
+        ) {
+            nomiOccupati -= normalizzaNome(attuale.nome)
+            nomiOccupati += normalizzaNome(seed.nome)
+            seed.nome
+        } else attuale.nome
+        if (adottato || descr != attuale.descrizione || img != attuale.immaginePath || nome != attuale.nome) {
+            aggiornati += attuale.copy(nome = nome, descrizione = descr, immaginePath = img)
         }
     }
     return AllineamentoCatalogo(nuovi, aggiornati)
