@@ -69,3 +69,39 @@ di ritaglio, che compare sia in `esporta.py` sia in `FiguraRealistica.kt` (`RITA
 - **Figure sempre vestite.** Sotto i vestiti la pelle è dipinta del colore della stoffa e levigata,
   così la stoffa non lascia vedere dettagli anatomici. Se cambi le quote dei vestiti, prima fai una prova
   a bassa risoluzione con una pelle già vestita, per esempio `young_caucasian_female_special_suit`.
+
+## MetaHuman (Unreal Engine 5.8)
+
+Le figure si stanno rifacendo con MetaHuman: donna stile idol asiatica allenata, uomo europeo muscoloso.
+Il render si fa dentro Unreal, così le immagini restano sotto la licenza di Unreal Engine.
+
+1. Nel livello `Figura_Donna` (o `Figura_Uomo`) c'è il MetaHuman con etichetta `Donna` (o `Uomo`) nell'Outliner.
+2. In *Project Settings → Rendering → Post Processing* l'opzione *Enable alpha channel support* è su
+   *Allow through tonemapper* (serve per lo sfondo trasparente; poi va riavviato l'editor).
+3. Dalla console dell'editor (tasto `` ` ``):
+   `py "D:/GymBro/strumenti/figure/unreal/rendi_ue.py" donna`
+   Le opzioni vanno in JSON dopo il nome, per esempio `{"luce":40,"esposizione":0.5}`.
+
+Escono `out/donna_fronte.png` e `out/donna_retro.png` (1120 × 2000), poi `esporta.py` come prima.
+Luci e inquadratura ricalcano quelle di `persona.py`. Con una posa nuova vanno ricalcate le zone in `zone.txt`.
+
+## Figure da immagini generate (procedura attuale per la donna)
+
+La donna ora viene da un'immagine generata con l'AI (Firefly, modello Nano Banana Pro): una sola immagine
+con la vista fronte a sinistra e il retro a destra, sfondo bianco. L'originale è in `sorgenti/donna.webp`.
+
+```bash
+bash strumenti/figure/blender.sh -b -P "$PWD/strumenti/figure/prepara.py" -- strumenti/figure/sorgenti/donna.webp donna strumenti/figure/out
+bash strumenti/figure/blender.sh -b -P "$PWD/strumenti/figure/esporta.py" -- "$PWD/strumenti/figure/out" "$PWD/app/src/main/res/drawable-nodpi" donna_fronte donna_retro
+node strumenti/figure/genera.js strumenti/figure/zone.txt app/src/main/java/com/my/gymbro/ui/FigureMuscoli.kt strumenti/figure/out/punti.json
+```
+
+`prepara.py` scontorna sul bianco, separa le due viste, mette l'asse del corpo a metà e scala la figura
+dentro il riquadro dell'app. Con una sorgente più grande (upscale) basta sostituire il file e rilanciare.
+
+La posa non è simmetrica: in `zone.txt` le zone scritte `MUSCOLO!:` descrivono la zona intera
+e non vengono specchiate. Per controllare le zone sopra la figura:
+
+```bash
+bash strumenti/figure/blender.sh -b -P "$PWD/strumenti/figure/lente.py" -- strumenti/figure/out/z.png strumenti/figure/out/donna_fronte.png 60 300 860 1580 1 DONNA_FRONTE
+```

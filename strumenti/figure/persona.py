@@ -10,31 +10,31 @@ import forme
 
 args = sys.argv[sys.argv.index("--") + 1:]
 CHI, VISTA, OUT = args[:3]
-P = dict(altezza=1600, campioni=96)
+P = dict(altezza=1600, campioni=96, rilievo=1.4)
 if len(args) > 3:
     P.update(json.loads(args[3]))
 
 # gonna/top/pantaloncini sono in frazioni dell'altezza: (orlo, vita, elastico)
 CONF = dict(
     uomo=dict(
-        macro=dict(gender=1.0, muscle=1.0, weight=.43, height=.6),
+        macro=dict(gender=1.0, muscle=1.0, weight=.5, height=.6),
         pelle="young_caucasian_male", capelli="short01", capelli_tinta=(.75, .46, .27), abbassa=.006,
-        sopracciglia="eyebrow001", tono=(.70, .49, .35), short=(.425, .592, .574), top=None, braccio=21,
-        arti=dict(upperarm=.5, shoulder=.5, lowerarm=.4, upperleg=.4, lowerleg=.4),
+        sopracciglia="eyebrow001", tono=(.71, .54, .45), short=(.425, .592, .574), top=None, braccio=21,
+        arti=dict(upperarm=1.0, shoulder=1.0, lowerarm=.8, upperleg=.8, lowerleg=.7),
         target={
-            "stomach/stomach-tone-incr": 1.0, "torso/torso-muscle-pectoral-incr": .7,
-            "torso/torso-muscle-dorsi-incr": .6, "torso/torso-vshape-incr": .3,
+            "stomach/stomach-tone-incr": 1.0, "torso/torso-muscle-pectoral-incr": 1.0,
+            "torso/torso-muscle-dorsi-incr": 1.0, "torso/torso-vshape-incr": .6,
             "chin/chin-width-incr": .35, "chin/chin-bones-incr": .3, "chin/chin-prominent-incr": .15,
             "expression/units/caucasian/mouth-corner-puller": .38, "mouth/mouth-lowerlip-volume-incr": .2,
             "nose/nose-scale-horiz-decr": .15, "eyebrows/eyebrows-angle-up": .1,
         }),
     donna=dict(
-        macro=dict(gender=0.0, muscle=.85, weight=.42, height=.56, cupsize=.42, firmness=1.0),
+        macro=dict(gender=0.0, muscle=1.0, weight=.45, height=.56, cupsize=.42, firmness=1.0),
         pelle="young_caucasian_female", capelli="ponytail01", capelli_tinta=(.80, .58, .40), abbassa=0,
-        sopracciglia="eyebrow010", tono=(.74, .54, .40), short=(.428, .588, .571), top=(.672, .777), braccio=23,
-        arti=dict(upperarm=.2, shoulder=.3, lowerarm=.1, upperleg=.3, lowerleg=.25),
+        sopracciglia="eyebrow010", tono=(.75, .58, .49), short=(.428, .588, .571), top=(.672, .777), braccio=23,
+        arti=dict(upperarm=.5, shoulder=.6, lowerarm=.3, upperleg=.6, lowerleg=.5),
         target={
-            "stomach/stomach-tone-incr": 1.0, "torso/torso-muscle-dorsi-incr": .2,
+            "stomach/stomach-tone-incr": 1.0, "torso/torso-muscle-dorsi-incr": .5, "torso/torso-vshape-incr": .25,
             "breast/breast-point-decr": 1.0, "head/head-oval": .35,
             "expression/units/caucasian/mouth-corner-puller": .42, "mouth/mouth-lowerlip-volume-incr": .3,
             "mouth/mouth-upperlip-volume-incr": .15, "nose/nose-scale-horiz-decr": .25,
@@ -67,7 +67,7 @@ for k, v in tg.items():
 rig = Human.add_builtin_rig(corpo, "game_engine")
 Human.set_character_skin(os.path.join(DATI, "skins", C["pelle"], C["pelle"] + ".mhmat"), corpo,
                          skin_type="ENHANCED_SSS", slot_overrides={
-                             k: {"Roughness": .56, "Clearcoat": .03} for k in ("body", "face", "ears", "nipple")})
+                             k: {"Roughness": P.get("ruvidezza", .52), "Clearcoat": P.get("lucido", .04)} for k in ("body", "face", "ears", "nipple")})
 
 
 def asset(tipo, nome, classe):
@@ -184,9 +184,10 @@ me.update()
 corpo.hide_render = True
 chioma.location.z -= C["abbassa"]
 scolpito = me.copy()
-forme.applica(scolpito, H, Z0, CHI, VISTA)
+forme.applica(scolpito, H, Z0, CHI, VISTA, P["rilievo"])
 forme.colora(scolpito, H, Z0, CHI, C["tono"], coperti)
 forme.tingi(scolpito.materials, attributo="tono")
+forme.pelle_vera(scolpito.materials)
 so = bpy.data.objects.new("Scolpito", scolpito)
 bpy.context.collection.objects.link(so)
 for p in scolpito.polygons:
@@ -199,8 +200,9 @@ def stoffa(colore):
     mt.use_nodes = True
     b = next(x for x in mt.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
     b.inputs["Base Color"].default_value = (*colore, 1)
-    b.inputs["Roughness"].default_value = .72
-    b.inputs["Sheen Weight"].default_value = .25
+    b.inputs["Roughness"].default_value = .82
+    b.inputs["Sheen Weight"].default_value = .45
+    forme.trama_stoffa(mt.node_tree, b)
     return mt
 
 
@@ -285,11 +287,12 @@ def luce(pos, watt, misura, colore=(1, 1, 1)):
     o.rotation_euler = (Vector((0, 0, Z0 + H * .58)) - o.location).to_track_quat("-Z", "Y").to_euler()
 
 
-luce((-2.0, -1.5, 3.3), 170, .55, (1, .90, .80))
-luce((1.8, -2.4, 1.5), 16, 2.0, (.85, .92, 1))
-luce((2.1, 1.3, 2.3), 110, .6, (.80, .90, 1))
-luce((-2.1, 1.3, 1.6), 70, .6, (1, .88, .75))
-luce((-.6, -2.6, .6), 26, 1.4, (.95, .97, 1))
+# luce principale alta e laterale (radente): scava i solchi tra i muscoli; controluce forti per il contorno
+luce((-2.3, -1.2, 3.6), 220, .45, (1, .95, .90))
+luce((1.8, -2.4, 1.5), 11, 2.0, (.85, .92, 1))
+luce((2.1, 1.3, 2.3), 170, .5, (.80, .90, 1))
+luce((-2.1, 1.3, 1.6), 115, .5, (1, .88, .75))
+luce((-.6, -2.6, .6), 18, 1.4, (.95, .97, 1))
 mondo = bpy.data.worlds.new("Studio")
 mondo.use_nodes = True
 mondo.node_tree.nodes["Background"].inputs[0].default_value = (.025, .027, .03, 1)

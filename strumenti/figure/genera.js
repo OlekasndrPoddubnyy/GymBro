@@ -41,9 +41,11 @@ let v;
 for (const riga of fs.readFileSync(src, 'utf8').split(/\r?\n/)) {
   if (!riga || riga[0] === '#') continue;
   if (riga[0] === '@') { v = viste[riga.slice(1)] = []; continue; }
-  const [m, resto] = riga.split(': ');
+  // "MUSCOLO: ..." meta' destra, specchiata; "MUSCOLO!: ..." zona intera, non specchiata (pose asimmetriche)
+  const [nome, resto] = riga.split(': ');
+  const intera = nome.endsWith('!'), m = intera ? nome.slice(0, -1) : nome;
   if (!MUSCOLI.includes(m)) throw 'muscolo ignoto ' + m;
-  for (const t of resto.split(' | ')) v.push({ m, p: t.trim().split(/\s+/).map(c => c.split(',').map(Number)) });
+  for (const t of resto.split(' | ')) v.push({ m, intera, p: t.trim().split(/\s+/).map(c => c.split(',').map(Number)) });
 }
 for (const sesso of ['UOMO', 'DONNA']) {
   const visti = new Set([...viste[sesso + '_FRONTE'], ...viste[sesso + '_RETRO']].map(z => z.m));
@@ -77,12 +79,13 @@ import com.my.gymbro.ui.Muscolo.*
 /*
  * Zone muscolari ricalcate sui render in res/drawable-nodpi/figura_*.webp.
  * Coordinate del render intero 896 x 1600; ogni tracciato descrive la metà destra (x >= 448)
- * e l'altra si ottiene specchiando. L'ordine conta: le zone successive vincono nel tocco.
+ * e l'altra si ottiene specchiando; quelle con specchia = false descrivono la zona intera.
+ * L'ordine conta: le zone successive vincono nel tocco.
  */
 `;
 for (const [nome, zone] of Object.entries(viste)) {
   k += `\ninternal val ZONE_${nome}: List<Zona> = listOf(\n`;
-  for (const z of zone) k += `    Zona(${z.m}, "${svg(z.p)}"),\n`;
+  for (const z of zone) k += `    Zona(${z.m}, "${svg(z.p)}"${z.intera ? ', specchia = false' : ''}),\n`;
   k += ')\n';
 }
 fs.writeFileSync(out, k);

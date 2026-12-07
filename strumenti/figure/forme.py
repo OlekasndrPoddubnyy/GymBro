@@ -35,7 +35,7 @@ def coord(me, H, z0):
     k = H*1.06/1600
     return n, co, 448+np.abs(co[:,0])/k, 800-(co[:,2]-(z0+H*.505))/k
 
-def applica(me, H, z0, chi, vista):
+def applica(me, H, z0, chi, vista, forza=1.0):
     if (chi,vista) not in R: return
     solchi, gonfi = R[chi,vista]
     if (chi,vista)==('uomo','retro'): solchi = [(p,w*1.6,mm*.72) for p,w,mm in solchi]
@@ -53,7 +53,7 @@ def applica(me, H, z0, chi, vista):
         h += mm*np.exp(-(((px-x)/rx)**2+((py-y)/ry)**2)**1.5)
     verso = -1 if vista=='fronte' else 1
     f = np.clip((no[:,1]*verso-.05)/.55,0,1); f = f*f*(3-2*f)
-    co = co+no*(h*f/1000)[:,None]
+    co = co+no*(h*f*forza/1000)[:,None]
     me.vertices.foreach_set('co',co.ravel()); me.update()
 
 def taglio_top(x, z, davanti, sopra):
@@ -80,6 +80,65 @@ def colora(me, H, z0, chi, pelle, coperti):
     c[coperti] = (.015,.015,.018)
     a = me.color_attributes.new('tono','FLOAT_COLOR','POINT')
     a.data.foreach_set('color',np.concatenate([c,np.ones((n,1))],1).astype(np.float32).ravel())
+
+def _bump(t, bsdf, altezza, forza, distanza):
+    """Aggiunge un rilievo fine alla normale del BSDF, concatenandolo a quello che c'e' gia'."""
+    b = t.nodes.new('ShaderNodeBump'); b.inputs['Strength'].default_value = forza
+    b.inputs['Distance'].default_value = distanza
+    t.links.new(altezza, b.inputs['Height'])
+    n = bsdf.inputs['Normal']
+    if n.is_linked:
+        t.links.new(n.links[0].from_socket, b.inputs['Normal'])
+    t.links.new(b.outputs['Normal'], n)
+
+def _rumore(t, scala, dettaglio=8, rugosita=.6):
+    c = t.nodes.new('ShaderNodeTexCoord')
+    r = t.nodes.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = scala
+    r.inputs['Detail'].default_value = dettaglio; r.inputs['Roughness'].default_value = rugosita
+    t.links.new(c.outputs['Object'], r.inputs['Vector'])
+    return r
+
+def pelle_vera(materiali):
+    """Pori, piccole irregolarita' e macchie di colore: la pelle non e' mai uniforme."""
+    visti = set()
+    def giro(t):
+        if t.name in visti: return
+        visti.add(t.name)
+        for n in list(t.nodes):
+            if n.type=='GROUP' and n.node_tree: giro(n.node_tree)
+            if n.type!='BSDF_PRINCIPLED': continue
+            pori = _rumore(t, 900, 4, .5)
+            _bump(t, n, pori.outputs['Fac'], .12, .0006)
+            grana = _rumore(t, 140, 6, .65)
+            _bump(t, n, grana.outputs['Fac'], .05, .002)
+            i = n.inputs['Base Color']
+            if i.is_linked:
+                macchie = _rumore(t, 9, 3, .5)
+                mappa = t.nodes.new('ShaderNodeMapRange')
+                mappa.inputs['To Min'].default_value = .93; mappa.inputs['To Max'].default_value = 1.05
+                t.links.new(macchie.outputs['Fac'], mappa.inputs['Value'])
+                m = t.nodes.new('ShaderNodeMixRGB'); m.blend_type = 'MULTIPLY'; m.inputs[0].default_value = 1
+                t.links.new(i.links[0].from_socket, m.inputs[1]); t.links.new(mappa.outputs['Result'], m.inputs[2])
+                t.links.new(m.outputs[0], i)
+            r = n.inputs['Roughness']
+            if not r.is_linked:
+                v = t.nodes.new('ShaderNodeMapRange')
+                v.inputs['To Min'].default_value = r.default_value - .08
+                v.inputs['To Max'].default_value = r.default_value + .08
+                t.links.new(_rumore(t, 25, 4).outputs['Fac'], v.inputs['Value'])
+                t.links.new(v.outputs['Result'], r)
+    for m in materiali:
+        if m: giro(m.node_tree)
+
+def trama_stoffa(t, bsdf):
+    """Maglia del tessuto tecnico + leggere pieghe."""
+    c = t.nodes.new('ShaderNodeTexCoord')
+    w = t.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = 1400
+    w.inputs['Distortion'].default_value = 1.5; w.inputs['Detail'].default_value = 1
+    t.links.new(c.outputs['Object'], w.inputs['Vector'])
+    _bump(t, bsdf, w.outputs['Fac'], .18, .0008)
+    pieghe = _rumore(t, 18, 3, .5)
+    _bump(t, bsdf, pieghe.outputs['Fac'], .10, .004)
 
 def tingi(materiali, colore=None, attributo=None):
     visti = set()

@@ -37,7 +37,8 @@ private const val TOLLERANZA = 14f
 
 internal const val PROPORZIONE_FIGURA = RITAGLIO_W / RITAGLIO_H
 
-internal class Zona(val muscolo: Muscolo, val d: String)
+/** [d] descrive la metà destra e viene specchiata, oppure la zona intera se [specchia] è false. */
+internal class Zona(val muscolo: Muscolo, val d: String, val specchia: Boolean = true)
 
 private class ZonaPronta(val muscolo: Muscolo, val path: Path) {
     val bordi: Rect = path.getBounds()
@@ -50,6 +51,7 @@ internal class Vista(val etichetta: String, @param:DrawableRes val immagine: Int
 
     private val zone: List<ZonaPronta> = sorgente.flatMap { z ->
         val destra = PathParser().parsePathString(z.d).toPath()
+        if (!z.specchia) return@flatMap listOf(ZonaPronta(z.muscolo, destra))
         val sinistra = android.graphics.Path(destra.asAndroidPath()).apply { transform(specchio) }.asComposePath()
         listOf(ZonaPronta(z.muscolo, destra), ZonaPronta(z.muscolo, sinistra))
     }
