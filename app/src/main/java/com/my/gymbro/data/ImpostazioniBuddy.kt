@@ -6,11 +6,8 @@ import kotlin.math.roundToInt
 data class ImpostazioniBuddy(
     val sostituzione: RegoleSostituzione = RegoleSostituzione(),
     val giorniRimanda: Int = 7,
-    val ripMin: Int = 8,
-    val ripMax: Int = 12,
-    val passoRip: Int = 2,
-    val conferme: Int = 2,
-    val progressioneRapida: Boolean = false,
+    /** Obiettivo per gli esercizi che Gym Buddy non segue ancora. */
+    val scopo: Scopo = Scopo.IPERTROFIA,
     val kgBilanciereGambe: Float = 5f,
     val kgBilanciereAlto: Float = 2.5f,
     val kgManubri: Float = 2f,
@@ -24,18 +21,8 @@ private val GRUPPI_GAMBE = setOf(GruppoMuscolare.GAMBE, GruppoMuscolare.GLUTEI, 
 val GruppoMuscolare.allenabile: Boolean
     get() = this != GruppoMuscolare.CARDIO && this != GruppoMuscolare.STRETCHING
 
-/**
- * Regole di partenza per [esercizio].
- *
- * @param ripetizioni quelle scritte in scheda: "10-12" dà il range, "10" solo il minimo.
- */
-fun ImpostazioniBuddy.regolePer(esercizio: Esercizio, ripetizioni: String?): RegoleBuddy {
-    val numeri = Regex("\\d+").findAll(ripetizioni.orEmpty())
-        .mapNotNull { it.value.toIntOrNull() }
-        .filter { it > 0 }
-        .toList()
-    val minimo = numeri.minOrNull() ?: ripMin
-    val massimo = if (numeri.size >= 2) numeri.max() else minimo + (ripMax - ripMin).coerceAtLeast(0)
+/** Regole di partenza per [esercizio]: l'obiettivo dato, l'incremento del suo attrezzo. */
+fun ImpostazioniBuddy.regolePer(esercizio: Esercizio, scopo: Scopo = this.scopo): RegoleBuddy {
     val incremento = when (esercizio.attrezzatura) {
         Attrezzatura.CORPO_LIBERO -> null
         Attrezzatura.MANUBRI -> kgManubri
@@ -43,11 +30,12 @@ fun ImpostazioniBuddy.regolePer(esercizio: Esercizio, ripetizioni: String?): Reg
         Attrezzatura.BILANCIERE ->
             if (esercizio.gruppoMuscolare in GRUPPI_GAMBE) kgBilanciereGambe else kgBilanciereAlto
     }
-    return RegoleBuddy(
-        minimo, massimo, passoRip, incremento, conferme, progressioneRapida,
-        caricoInverso = caricoInverso(esercizio.nomeCatalogo),
-    )
+    return RegoleBuddy(scopo, incremento, caricoInverso = caricoInverso(esercizio.nomeCatalogo))
 }
+
+/** Le ripetizioni scritte in scheda: "10-12" dà 10. */
+fun ripetizioniInScheda(testo: String?): Int? =
+    Regex("\\d+").findAll(testo.orEmpty()).mapNotNull { it.value.toIntOrNull() }.filter { it > 0 }.minOrNull()
 
 private const val QUOTA_MANUBRIO = 0.4f
 private const val SOGLIA_STIMA = 0.7

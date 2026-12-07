@@ -10,11 +10,14 @@ import kotlinx.coroutines.flow.asStateFlow
 private const val PREF_PROGRESSO = "p:"
 private const val PREF_SOMIGLIANZA = "s:"
 private const val PREF_IMPOSTAZIONE = "i:"
+private const val PREF_SCOPO_SCHEDA = "o:"
 
 data class DatiBuddy(
     val progressi: Map<ChiaveBuddy, ProgressoBuddy> = emptyMap(),
     val impostazioni: ImpostazioniBuddy = ImpostazioniBuddy(),
     val manuali: Map<CoppiaEsercizi, Double> = emptyMap(),
+    /** Indicatore dell'obiettivo per scheda: gli esercizi della scheda lo prendono in automatico. */
+    val scopiScheda: Map<Long, Scopo> = emptyMap(),
 )
 
 /**
@@ -48,6 +51,15 @@ class MemoriaBuddy(context: Context) {
         _dati.value = _dati.value.copy(manuali = nuovi)
     }
 
+    /** [scopo] null = la scheda torna senza indicatore. */
+    fun scopoScheda(schedaId: Long, scopo: Scopo?) {
+        val scopi = _dati.value.scopiScheda
+        prefs.edit {
+            if (scopo == null) remove("$PREF_SCOPO_SCHEDA$schedaId") else putString("$PREF_SCOPO_SCHEDA$schedaId", scopo.name)
+        }
+        _dati.value = _dati.value.copy(scopiScheda = if (scopo == null) scopi - schedaId else scopi + (schedaId to scopo))
+    }
+
     fun impostazioni(i: ImpostazioniBuddy) {
         prefs.edit {
             fun metti(nome: String, valore: Any) = putString(PREF_IMPOSTAZIONE + nome, valore.toString())
@@ -55,11 +67,7 @@ class MemoriaBuddy(context: Context) {
             metti("stallo", i.sostituzione.sessioniStallo)
             metti("soglia", i.sostituzione.sogliaMinima)
             metti("rimanda", i.giorniRimanda)
-            metti("min", i.ripMin)
-            metti("max", i.ripMax)
-            metti("passo", i.passoRip)
-            metti("conferme", i.conferme)
-            metti("rapida", i.progressioneRapida)
+            metti("scopo", i.scopo.name)
             metti("kgGambe", i.kgBilanciereGambe)
             metti("kgAlto", i.kgBilanciereAlto)
             metti("kgManubri", i.kgManubri)
@@ -71,6 +79,7 @@ class MemoriaBuddy(context: Context) {
 
     /** Gli stessi progressi su un'altra scheda: la copia di una scheda riparte da dove era l'originale. */
     fun copiaScheda(da: Long, a: Long) {
+        _dati.value.scopiScheda[da]?.let { scopoScheda(a, it) }
         salva(
             _dati.value.progressi
                 .filterKeys { it.schedaId == da }
@@ -80,6 +89,7 @@ class MemoriaBuddy(context: Context) {
 
     /** Scheda eliminata: i suoi progressi non servono più. */
     fun dimenticaScheda(id: Long) {
+        if (id in _dati.value.scopiScheda) scopoScheda(id, null)
         val chiavi = _dati.value.progressi.keys.filter { it.schedaId == id }
         if (chiavi.isEmpty()) return
         prefs.edit { chiavi.forEach { remove("$PREF_PROGRESSO${it.schedaId}:${it.esercizioId}") } }
@@ -108,10 +118,17 @@ class MemoriaBuddy(context: Context) {
         val progressi = mutableMapOf<ChiaveBuddy, ProgressoBuddy>()
         val manuali = mutableMapOf<CoppiaEsercizi, Double>()
         val generali = mutableMapOf<String, String>()
+        val scopi = mutableMapOf<Long, Scopo>()
         prefs.all.forEach { (nome, valore) ->
             val testo = valore as? String ?: return@forEach
             if (nome.startsWith(PREF_IMPOSTAZIONE)) {
                 generali[nome.removePrefix(PREF_IMPOSTAZIONE)] = testo
+                return@forEach
+            }
+            if (nome.startsWith(PREF_SCOPO_SCHEDA)) {
+                val scheda = nome.removePrefix(PREF_SCOPO_SCHEDA).toLongOrNull()
+                val scopo = Scopo.entries.firstOrNull { it.name == testo }
+                if (scheda != null && scopo != null) scopi[scheda] = scopo
                 return@forEach
             }
             val id = nome.substringAfter(':').split(':').mapNotNull { it.toLongOrNull() }
@@ -126,7 +143,7 @@ class MemoriaBuddy(context: Context) {
                 }
             }
         }
-        return DatiBuddy(progressi, leggiImpostazioni(generali), manuali)
+        return DatiBuddy(progressi, leggiImpostazioni(generali), manuali, scopi)
     }
 
     private fun leggiImpostazioni(v: Map<String, String>): ImpostazioniBuddy {
@@ -140,11 +157,9 @@ class MemoriaBuddy(context: Context) {
                 sogliaMinima = v["soglia"]?.toDoubleOrNull() ?: d.sostituzione.sogliaMinima,
             ),
             giorniRimanda = intero("rimanda", d.giorniRimanda),
-            ripMin = intero("min", d.ripMin),
-            ripMax = intero("max", d.ripMax),
-            passoRip = intero("passo", d.passoRip),
-            conferme = intero("conferme", d.conferme),
-            progressioneRapida = v["rapida"].toBoolean(),
+            scopo = Scopo.entries.firstOrNull { it.name == v["scopo"] }
+                ?: v["min"]?.toIntOrNull()?.let(Scopo::daRange)
+                ?: d.scopo,
             kgBilanciereGambe = kg("kgGambe", d.kgBilanciereGambe),
             kgBilanciereAlto = kg("kgAlto", d.kgBilanciereAlto),
             kgManubri = kg("kgManubri", d.kgManubri),

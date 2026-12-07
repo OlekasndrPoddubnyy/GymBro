@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.my.gymbro.data.Modalita
 import com.my.gymbro.data.Scheda
+import com.my.gymbro.data.Scopo
 import com.my.gymbro.data.SchedaConEsercizi
 import java.text.DateFormat
 import java.util.Date
@@ -39,10 +40,12 @@ fun SchedeScreen(onAvviaAllenamento: (Long) -> Unit) {
     val vm: SchedeViewModel = viewModel(factory = SchedeViewModel.Factory)
     val schede by vm.schede.collectAsStateWithLifecycle()
     val libreria by vm.libreria.collectAsStateWithLifecycle()
+    val scopi by vm.scopi.collectAsStateWithLifecycle()
 
     when (val n = vm.nav) {
         SchedeNav.Lista -> ListaSchede(
             schede = schede,
+            scopi = scopi,
             onNuova = { vm.apriEditor(null) },
             onScansiona = vm::apriScansione,
             onApri = { vm.apri(it.id) },
@@ -126,6 +129,7 @@ fun SchedeScreen(onAvviaAllenamento: (Long) -> Unit) {
 @Composable
 private fun ListaSchede(
     schede: List<Scheda>,
+    scopi: Map<Long, Scopo>,
     onNuova: () -> Unit,
     onScansiona: () -> Unit,
     onApri: (Scheda) -> Unit,
@@ -179,6 +183,7 @@ private fun ListaSchede(
                         SchedaCard(
                             numero = i + 1,
                             scheda = s,
+                            scopo = scopi[s.id],
                             onClick = { onApri(s) },
                             onCondividi = { onCondividi(s) },
                             onDuplica = { onDuplica(s) },
@@ -211,6 +216,7 @@ private fun ListaSchede(
 private fun SchedaCard(
     numero: Int,
     scheda: Scheda,
+    scopo: Scopo?,
     onClick: () -> Unit,
     onCondividi: () -> Unit,
     onDuplica: () -> Unit,
@@ -248,6 +254,10 @@ private fun SchedaCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                scopo?.let {
+                    Spacer(Modifier.height(6.dp))
+                    EtichettaScopo(it)
+                }
             }
             Box {
                 IconButton(onClick = { menu = true }) {

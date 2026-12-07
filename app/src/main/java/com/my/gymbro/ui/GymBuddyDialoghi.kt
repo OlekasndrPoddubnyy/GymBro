@@ -2,8 +2,12 @@ package com.my.gymbro.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +29,8 @@ import com.my.gymbro.data.Attrezzatura
 import com.my.gymbro.data.ImpostazioniBuddy
 import com.my.gymbro.data.Obiettivo
 import com.my.gymbro.data.RegoleBuddy
+import com.my.gymbro.data.Scopo
+import com.my.gymbro.data.perScopo
 import kotlin.math.roundToInt
 
 /** Obiettivo e regole di un esercizio. Qui è l'utente a cambiare l'obiettivo, quindi vale subito. */
@@ -32,6 +38,8 @@ import kotlin.math.roundToInt
 internal fun DialogoRegoleBuddy(
     regoleIniziali: RegoleBuddy,
     obiettivoIniziale: Obiettivo,
+    /** Macchina assistita: il carico è aiuto e non si converte cambiando obiettivo. */
+    inverso: Boolean,
     onSalva: (RegoleBuddy, Obiettivo) -> Unit,
     onAnnulla: () -> Unit,
 ) {
@@ -44,24 +52,21 @@ internal fun DialogoRegoleBuddy(
         title = { Text("Gym Buddy") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                SelettoreScopo(r.scopo) { nuovo ->
+                    if (nuovo == r.scopo) return@SelettoreScopo
+                    // Il carico si converte al nuovo range: stessa fatica stimata.
+                    val convertito = Obiettivo(ripetizioni, carico.takeIf { it > 0f })
+                        .perScopo(r.copy(caricoInverso = inverso), nuovo)
+                    r = r.copy(scopo = nuovo)
+                    ripetizioni = convertito.ripetizioni
+                    carico = convertito.caricoKg ?: 0f
+                }
                 RigaNumero("Ripetizioni obiettivo", ripetizioni, r.ripMin..r.ripMax) { ripetizioni = it }
                 Text("Carico obiettivo (kg)", style = MaterialTheme.typography.bodyMedium)
                 RuotaPeso(carico, { carico = it }, Modifier.align(Alignment.CenterHorizontally))
-                RigaNumero("Minimo del range", r.ripMin, 1..r.ripMax) {
-                    r = r.copy(ripMin = it)
-                    ripetizioni = ripetizioni.coerceIn(r.ripMin, r.ripMax)
-                }
-                RigaNumero("Massimo del range", r.ripMax, r.ripMin..100) {
-                    r = r.copy(ripMax = it)
-                    ripetizioni = ripetizioni.coerceIn(r.ripMin, r.ripMax)
-                }
-                RigaNumero("Passo ripetizioni", r.passoRip, 1..10) { r = r.copy(passoRip = it) }
                 RigaKg("Incremento peso", r.incrementoKg ?: 0f) {
                     r = r.copy(incrementoKg = it.takeIf { kg -> kg > 0f })
-                }
-                RigaNumero("Conferme richieste", r.conferme, 1..10) { r = r.copy(conferme = it) }
-                RigaInterruttore("Progressione rapida", r.progressioneRapida) {
-                    r = r.copy(progressioneRapida = it)
+                    ripetizioni = ripetizioni.coerceIn(r.ripMin, r.ripMax) // a corpo libero il range è più lungo
                 }
             }
         },
@@ -108,11 +113,7 @@ internal fun DialogoImpostazioniBuddy(
                 }
 
                 Sopratitolo("Per i nuovi esercizi")
-                RigaNumero("Minimo del range", i.ripMin, 1..i.ripMax) { i = i.copy(ripMin = it) }
-                RigaNumero("Massimo del range", i.ripMax, i.ripMin..100) { i = i.copy(ripMax = it) }
-                RigaNumero("Passo ripetizioni", i.passoRip, 1..10) { i = i.copy(passoRip = it) }
-                RigaNumero("Conferme richieste", i.conferme, 1..10) { i = i.copy(conferme = it) }
-                RigaInterruttore("Progressione rapida", i.progressioneRapida) { i = i.copy(progressioneRapida = it) }
+                SelettoreScopo(i.scopo) { i = i.copy(scopo = it) }
                 RigaKg("Bilanciere, gambe", i.kgBilanciereGambe) { i = i.copy(kgBilanciereGambe = it) }
                 RigaKg("Bilanciere, sopra", i.kgBilanciereAlto) { i = i.copy(kgBilanciereAlto = it) }
                 RigaKg("Manubri", i.kgManubri) { i = i.copy(kgManubri = it) }
@@ -168,5 +169,62 @@ private fun RigaInterruttore(etichetta: String, attivo: Boolean, onCambia: (Bool
     ) {
         Text(etichetta, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = attivo, onCheckedChange = onCambia)
+    }
+}
+
+/** Forza, ipertrofia o resistenza, con ciò che l'obiettivo comporta. */
+@Composable
+internal fun SelettoreScopo(scelto: Scopo, onScegli: (Scopo) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Scopo.entries.forEach { scopo ->
+                ChipForge(scopo == scelto, { onScegli(scopo) }, scopo.label)
+            }
+        }
+        Text(
+            "${scelto.descrizione} Recupero consigliato ${scelto.recupero}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Indicatore dell'obiettivo di una scheda: scelto, Gym Buddy lo applica in automatico a tutti i suoi
+ * esercizi. Toccare quello attivo lo toglie.
+ */
+@Composable
+internal fun IndicatoreScopoScheda(indicatore: Scopo?, predefinito: Scopo, onCambia: (Scopo?) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Sopratitolo("Obiettivo della scheda")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Scopo.entries.forEach { scopo ->
+                ChipForge(scopo == indicatore, { onCambia(scopo.takeUnless { it == indicatore }) }, scopo.label)
+            }
+        }
+        Text(
+            if (indicatore != null) "${indicatore.descrizione} Recupero consigliato ${indicatore.recupero}."
+            else "Nessun indicatore: i nuovi esercizi partono da ${predefinito.label.lowercase()}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Piccola etichetta con l'obiettivo, per la lista delle schede. */
+@Composable
+internal fun EtichettaScopo(scopo: Scopo, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val (sfondo, testo) = when (scopo) {
+        Scopo.FORZA -> cs.errorContainer to cs.onErrorContainer
+        Scopo.IPERTROFIA -> cs.primaryContainer to cs.onPrimaryContainer
+        Scopo.RESISTENZA -> cs.tertiaryContainer to cs.onTertiaryContainer
+    }
+    Surface(shape = RoundedCornerShape(50), color = sfondo, contentColor = testo, modifier = modifier) {
+        Text(
+            scopo.label,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+        )
     }
 }

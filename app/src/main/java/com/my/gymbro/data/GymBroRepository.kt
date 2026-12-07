@@ -58,6 +58,12 @@ class GymBroRepository(private val db: GymBroDatabase) {
         }
     }
 
+    /** Le schede predefinite già salvate, con il loro template. */
+    suspend fun schedePredefiniteSalvate(): List<Pair<Long, SchedaTemplate>> {
+        val perNome = dao.tutteSchede().associateBy { it.nome }
+        return schedePredefinite().mapNotNull { t -> perNome[t.nome]?.let { it.id to t } }
+    }
+
     /**
      * Porta una scheda predefinita già salvata alla versione attuale del template (esercizi, serie
      * e note). Gli esercizi che restano tengono i pesi salvati; la versione di prima non si conserva.

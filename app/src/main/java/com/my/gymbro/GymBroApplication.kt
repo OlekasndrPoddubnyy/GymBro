@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 private const val VERSIONE_ESERCIZI = 14
 
 /** Versione delle schede predefinite. v4–v11: schede Total body A/B/C; v12: giovedì e venerdì senza doppioni, polpacci, B più corta. Aumentarla SOLO quando cambiano i template in SchedePredefinite.kt (aggiorna le schede omonime, tenendo i pesi). */
-private const val VERSIONE_SCHEDE = 12
+private const val VERSIONE_SCHEDE = 15
 
 private const val TAG = "GymBro"
 
@@ -64,6 +64,11 @@ class GymBroApplication : Application() {
             }
             val schedeAllineate = aggiornaSchede && tenta("schede predefinite") {
                 repository.assicuraSchedePredefinite(memoriaBuddy.schedePersonalizzate())
+                // Indicatore Gym Buddy del template, solo se l'utente non ne ha già scelto uno.
+                repository.schedePredefiniteSalvate().forEach { (id, template) ->
+                    val scopo = template.scopo
+                    if (scopo != null && id !in memoriaBuddy.dati.value.scopiScheda) memoriaBuddy.scopoScheda(id, scopo)
+                }
             }
             if (schedeAllineate) {
                 impostazioni.versioneSchede = VERSIONE_SCHEDE

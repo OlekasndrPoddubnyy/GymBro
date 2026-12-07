@@ -74,12 +74,8 @@ fun codificaProgresso(p: ProgressoBuddy): String {
         if (valore != null) c.setProperty(chiave, valore.toString())
     }
     metti("attivo", p.attivo)
-    metti("min", p.regole.ripMin)
-    metti("max", p.regole.ripMax)
-    metti("passo", p.regole.passoRip)
+    metti("scopo", p.regole.scopo.name)
     metti("incremento", p.regole.incrementoKg)
-    metti("conferme", p.regole.conferme)
-    metti("rapida", p.regole.progressioneRapida)
     p.stato?.let { s ->
         metti("rip", s.obiettivo.ripetizioni)
         metti("kg", s.obiettivo.caricoKg)
@@ -114,15 +110,9 @@ fun decodificaProgresso(testo: String): ProgressoBuddy {
     fun intero(chiave: String): Int? = testoDi(chiave)?.toIntOrNull()
     fun decimale(chiave: String): Float? = testoDi(chiave)?.toFloatOrNull()
 
-    val base = RegoleBuddy()
-    val regole = RegoleBuddy(
-        ripMin = intero("min") ?: base.ripMin,
-        ripMax = intero("max") ?: base.ripMax,
-        passoRip = intero("passo") ?: base.passoRip,
-        incrementoKg = decimale("incremento"),
-        conferme = intero("conferme") ?: base.conferme,
-        progressioneRapida = testoDi("rapida").toBoolean(),
-    )
+    // Senza "scopo" il dato è precedente agli obiettivi: lo si deduce dal vecchio range.
+    val scopo = Scopo.entries.firstOrNull { it.name == testoDi("scopo") } ?: Scopo.daRange(intero("min"))
+    val regole = RegoleBuddy(scopo = scopo, incrementoKg = decimale("incremento"))
     val proposto = intero("proposta.rip")?.let { Obiettivo(it, decimale("proposta.kg")) }
     val tipo = testoDi("proposta")
     val proposta: Proposta? = when {

@@ -3,6 +3,8 @@ package com.my.gymbro.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,8 @@ import com.my.gymbro.data.Obiettivo
 import com.my.gymbro.data.Proposta
 import com.my.gymbro.data.SchedaConEsercizi
 import com.my.gymbro.data.allenabile
+import com.my.gymbro.data.caricoInverso
+import com.my.gymbro.data.nomeCatalogo
 
 /** In cima al dettaglio della scheda: interruttore per tutta la scheda e impostazioni generali. */
 @Composable
@@ -59,6 +63,14 @@ internal fun GymBuddyScheda(scheda: SchedaConEsercizi) {
                     checked = righe.isNotEmpty() && attivi == righe.size,
                     onCheckedChange = { vm.attiva(scheda.scheda.id, righe, it) },
                     enabled = vista.pronta && righe.isNotEmpty(),
+                )
+            }
+            if (righe.isNotEmpty() && vista.pronta) {
+                Spacer(Modifier.height(8.dp))
+                IndicatoreScopoScheda(
+                    indicatore = vista.dati.scopiScheda[scheda.scheda.id],
+                    predefinito = vista.scopoScheda(scheda.scheda.id),
+                    onCambia = { vm.cambiaScopoScheda(scheda.scheda.id, righe, it) },
                 )
             }
             TextButton(onClick = { impostazioni = true }, enabled = vista.pronta) { Text("Impostazioni") }
@@ -112,13 +124,14 @@ internal fun GymBuddyEsercizio(scheda: SchedaConEsercizi, riga: EsercizioSchedaC
                 Column(Modifier.weight(1f)) {
                     if (progresso.attivo && stato != null) {
                         Text(
-                            "Obiettivo ${descriviObiettivo(stato.obiettivo)}",
+                            "Obiettivo ${descriviObiettivo(stato.obiettivo)} · ${progresso.regole.scopo.label}",
                             style = MaterialTheme.typography.labelLarge,
                             color = cs.primary,
                         )
                         Text(
                             if (stato.calibrazione) "Prima sessione: trova il carico giusto"
-                            else "Sessioni complete: ${stato.completeDiFila} di ${progresso.regole.conferme}",
+                            else "Sessioni complete: ${stato.completeDiFila} di ${progresso.regole.conferme} · " +
+                                "recupero ${progresso.regole.scopo.recupero}",
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -174,6 +187,7 @@ internal fun GymBuddyEsercizio(scheda: SchedaConEsercizi, riga: EsercizioSchedaC
         DialogoRegoleBuddy(
             regoleIniziali = progresso.regole,
             obiettivoIniziale = stato.obiettivo,
+            inverso = caricoInverso(riga.esercizio.nomeCatalogo),
             onSalva = { nuove, obiettivo ->
                 vm.salvaRegole(chiave, nuove, obiettivo)
                 regole = false
@@ -236,7 +250,7 @@ private fun RiquadroProposta(proposta: Proposta, onRisposta: (Boolean) -> Unit) 
 private fun descriviProposta(p: Proposta): String = when (p) {
     is Proposta.PiuRipetizioni -> "Passa a ${descriviObiettivo(p.obiettivo)}"
     is Proposta.PiuPeso -> "Aumenta il peso: ${descriviObiettivo(p.obiettivo)}"
-    is Proposta.Scarico -> "Tre sessioni incomplete: scarica a ${descriviObiettivo(p.obiettivo)}"
+    is Proposta.Scarico -> "Troppe sessioni incomplete di fila: scarica a ${descriviObiettivo(p.obiettivo)}"
     is Proposta.CorreggiCarico -> "Usa il carico provato: ${descriviObiettivo(p.obiettivo)}"
     is Proposta.MenoAiuto -> "Riduci l'aiuto della macchina: ${descriviObiettivo(p.obiettivo)}"
     Proposta.VariantePiuDifficile -> "Sei a fine range: aggiungi peso (segnalo quando fai la serie) o passa a una variante più difficile"

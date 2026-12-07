@@ -14,6 +14,7 @@ import com.my.gymbro.data.GymBroRepository
 import com.my.gymbro.data.MemoriaBuddy
 import com.my.gymbro.data.Scheda
 import com.my.gymbro.data.SchedaConEsercizi
+import com.my.gymbro.data.Scopo
 import com.my.gymbro.data.QrNonValido
 import com.my.gymbro.data.SchedaCondivisa
 import com.my.gymbro.data.decodificaSchedaCondivisa
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +50,10 @@ class SchedeViewModel(
 
     val schede: StateFlow<List<Scheda>> =
         repo.schede.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Indicatore Gym Buddy di ogni scheda, per la lista. */
+    val scopi: StateFlow<Map<Long, Scopo>> =
+        memoria.dati.map { it.scopiScheda }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** Libreria esercizi, usata dal picker nell'editor. */
     val libreria: StateFlow<List<Esercizio>> =

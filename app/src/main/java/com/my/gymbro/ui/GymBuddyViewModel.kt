@@ -22,14 +22,18 @@ import com.my.gymbro.data.Obiettivo
 import com.my.gymbro.data.ProfiloEsercizio
 import com.my.gymbro.data.ProgressoBuddy
 import com.my.gymbro.data.RegoleBuddy
+import com.my.gymbro.data.Scopo
 import com.my.gymbro.data.SchedaConEsercizi
 import com.my.gymbro.data.Sostituto
 import com.my.gymbro.data.StatoBuddy
 import com.my.gymbro.data.allenabile
+import com.my.gymbro.data.caricoInverso
 import com.my.gymbro.data.daSuggerire
 import com.my.gymbro.data.nomeCatalogo
 import com.my.gymbro.data.perNomeCatalogo
+import com.my.gymbro.data.perScopo
 import com.my.gymbro.data.regolePer
+import com.my.gymbro.data.ripetizioniInScheda
 import com.my.gymbro.data.rispondi
 import com.my.gymbro.data.schemaMovimento
 import com.my.gymbro.data.somiglianza
@@ -93,6 +97,17 @@ data class VistaBuddy(
             ignorato = p.ignorato,
         )
     }
+
+    /**
+     * L'obiettivo della scheda: il suo indicatore; senza, quello più usato dagli esercizi che Gym Buddy
+     * segue o ha seguito, altrimenti quello delle impostazioni. Gli esercizi attivati dopo lo prendono da qui.
+     */
+    fun scopoScheda(schedaId: Long): Scopo =
+        dati.scopiScheda[schedaId] ?: dati.progressi
+            .filter { (k, p) -> k.schedaId == schedaId && p.stato != null }
+            .values.groupingBy { it.regole.scopo }.eachCount()
+            .maxByOrNull { it.value }?.key
+            ?: dati.impostazioni.scopo
 
     fun caricoPerSostituto(da: Esercizio, a: Esercizio, caricoAttuale: Float?): Float? =
         ultimoCarico[a.id] ?: stimaCarico(da.attrezzatura, a.attrezzatura, caricoAttuale, somiglianzaTra(da.id, a.id))
@@ -162,14 +177,16 @@ class GymBuddyViewModel(
 
     private fun nuovoProgresso(prima: ProgressoBuddy, ec: EsercizioSchedaCompleto, v: VistaBuddy): ProgressoBuddy {
         val serie = ec.serie.sortedBy { it.numero }
-        val regole = v.dati.impostazioni.regolePer(ec.esercizio, serie.firstOrNull()?.ripetizioni)
+        val regole = v.dati.impostazioni.regolePer(ec.esercizio, v.scopoScheda(ec.esercizioScheda.schedaId))
+        val inScheda = ripetizioniInScheda(serie.firstOrNull()?.ripetizioni)
         val carico = v.ultimoCarico[ec.esercizio.id] ?: serie.firstOrNull()?.pesoKg?.takeIf { it > 0f }
         return prima.copy(
             attivo = true,
             regole = regole,
             stato = StatoBuddy(
-                obiettivo = Obiettivo(regole.ripMin, carico),
-                calibrazione = carico == null && regole.incrementoKg != null,
+                obiettivo = Obiettivo(regole.ripetizioniIniziali(inScheda), carico),
+                // Anche con un carico noto: era per un altro obiettivo o è quello scritto in scheda.
+                calibrazione = regole.incrementoKg != null,
             ),
             sessioniSenzaAumento = 0,
         )
@@ -184,6 +201,8 @@ class GymBuddyViewModel(
         val p = memoria.progresso(chiave) ?: return
         val stato = p.stato ?: return
         val nuovoStato = when {
+            // Nuovo obiettivo di allenamento: il carico è una stima, la prossima sessione lo verifica.
+            regole.scopo != p.regole.scopo -> StatoBuddy(obiettivo, calibrazione = obiettivo.caricoKg != null)
             obiettivo != stato.obiettivo -> StatoBuddy(obiettivo) // scelto dall'utente: si riparte da qui
             regole != p.regole -> stato.copy(proposta = null)     // la proposta era fatta con le regole vecchie
             else -> stato
@@ -196,6 +215,33 @@ class GymBuddyViewModel(
                 sessioniSenzaAumento = if (obiettivo != stato.obiettivo) 0 else p.sessioniSenzaAumento,
             ),
         )
+    }
+
+    /**
+     * Indicatore della scheda: stesso obiettivo per tutti i suoi esercizi, anche quelli aggiunti dopo.
+     * Gli esercizi già seguiti convertono il carico all'obiettivo nuovo ([perScopo]) e ripartono in
+     * calibrazione; gli altri lo prendono quando si attivano. [scopo] null toglie l'indicatore e lascia
+     * a ogni esercizio l'obiettivo che ha.
+     */
+    fun cambiaScopoScheda(schedaId: Long, righe: List<EsercizioSchedaCompleto>, scopo: Scopo?) {
+        val v = vista.value
+        if (!v.pronta) return
+        memoria.scopoScheda(schedaId, scopo)
+        if (scopo == null) return
+        val nuovi = righe.filter { it.progredisce }.distinctBy { it.esercizio.id }.mapNotNull { ec ->
+            val chiave = ChiaveBuddy(schedaId, ec.esercizio.id)
+            val p = memoria.progresso(chiave) ?: return@mapNotNull null
+            val stato = p.stato ?: return@mapNotNull null
+            if (p.regole.scopo == scopo) return@mapNotNull null
+            val regole = p.regole.copy(caricoInverso = caricoInverso(ec.esercizio.nomeCatalogo))
+            val obiettivo = stato.obiettivo.perScopo(regole, scopo)
+            chiave to p.copy(
+                regole = p.regole.copy(scopo = scopo),
+                stato = StatoBuddy(obiettivo, calibrazione = obiettivo.caricoKg != null),
+                sessioniSenzaAumento = 0,
+            )
+        }.toMap()
+        memoria.salva(nuovi)
     }
 
     fun rimanda(chiave: ChiaveBuddy) {
@@ -231,17 +277,17 @@ class GymBuddyViewModel(
             }
             val origine = memoria.progresso(ChiaveBuddy(schedaId, vecchioId))
             val impostazioni = memoria.dati.value.impostazioni
-            // Stesso range di prima, passo e incremento del nuovo attrezzo.
-            val base = impostazioni.regolePer(nuovo, ripetizioni)
-            val regole = if (origine?.stato == null) base
-            else base.copy(ripMin = origine.regole.ripMin, ripMax = origine.regole.ripMax)
+            // Stesso obiettivo di prima, incremento del nuovo attrezzo.
+            val scopo = origine?.takeIf { it.stato != null }?.regole?.scopo ?: impostazioni.scopo
+            val regole = impostazioni.regolePer(nuovo, scopo)
+            val iniziali = regole.ripetizioniIniziali(ripetizioniInScheda(ripetizioni))
             val attivo = origine?.attivo == true
             memoria.salva(
                 ChiaveBuddy(schedaId, nuovo.id),
                 ProgressoBuddy(
                     attivo = attivo,
                     regole = regole,
-                    stato = if (attivo) StatoBuddy(Obiettivo(regole.ripMin, carico), calibrazione = true) else null,
+                    stato = if (attivo) StatoBuddy(Obiettivo(iniziali, carico), calibrazione = true) else null,
                     inSchedaDal = System.currentTimeMillis(), // il contatore riparte da zero
                     precedente = prima,
                 ),
