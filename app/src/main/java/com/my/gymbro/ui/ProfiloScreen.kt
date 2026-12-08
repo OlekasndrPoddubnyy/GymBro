@@ -93,6 +93,8 @@ class ProfiloViewModel(
 
     fun obiettivo(o: ObiettivoPersonale) = memoria.profilo(memoria.dati.value.profilo.copy(obiettivo = o))
 
+    fun minutiCardio(m: Int?) = memoria.profilo(memoria.dati.value.profilo.copy(minutiCardio = m))
+
     fun scopoPredefinito(s: Scopo) = memoria.impostazioni(memoria.dati.value.impostazioni.copy(scopo = s))
 
     companion object {
@@ -179,6 +181,17 @@ fun ProfiloScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        RiquadroProfilo(titolo = "Cardio a settimana") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipForge(p.minutiCardio == null, { vm.minutiCardio(null) }, "Consigliato")
+                OPZIONI_MINUTI_CARDIO.forEach { m -> ChipForge(p.minutiCardio == m, { vm.minutiCardio(m) }, "$m min") }
+            }
+            TestoSecondario(
+                if (p.minutiCardio == null) "${p.obiettivoCardio} minuti" + (p.obiettivo?.let { " per l'obiettivo ${it.label.lowercase()}" } ?: "") + ". Le linee guida OMS indicano 150-300 minuti di attività moderata a settimana."
+                else "Obiettivo: ${p.obiettivoCardio} minuti a settimana. Lo segui dalla sezione Cardio."
+            )
+        }
+
         RiquadroProfilo(titolo = "Obiettivi di allenamento") {
             TestoSecondario("Per i nuovi esercizi seguiti da Gym Buddy")
             SelettoreScopo(vista.scopoPredefinito, vm::scopoPredefinito)
@@ -202,6 +215,8 @@ fun ProfiloScreen(modifier: Modifier = Modifier) {
         DialogoProfilo(p, onSalva = { vm.salva(it); modifica = false }, onAnnulla = { modifica = false })
     }
 }
+
+internal val OPZIONI_MINUTI_CARDIO = listOf(60, 90, 120, 150, 200, 300)
 
 private fun descriviDati(p: Profilo): String? = listOfNotNull(
     p.sesso?.label,

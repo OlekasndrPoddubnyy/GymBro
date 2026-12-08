@@ -7,7 +7,7 @@ import org.json.JSONObject
 // Copia di tutti i dati in un file JSON: libreria, schede, storico e Gym Buddy.
 
 /** Versione del formato del file: un file più nuovo dell'app non si importa. */
-private const val FORMATO_BACKUP = 1
+private const val FORMATO_BACKUP = 2
 
 /** Tutti i dati dell'app. Gli id restano quelli originali: lo storico e Gym Buddy vi fanno riferimento. */
 data class DatiBackup(
@@ -22,6 +22,9 @@ data class DatiBackup(
     val buddy: Map<String, String>,
     /** Esercizi predefiniti eliminati: gli aggiornamenti del catalogo non devono rimetterli. */
     val predefinitiEliminati: Set<String>,
+    // Dal formato 2: le sessioni cardio e i loro tracciati GPS.
+    val sessioniCardio: List<SessioneCardio> = emptyList(),
+    val puntiGps: List<PuntoGps> = emptyList(),
 ) {
     /** Le sessioni con almeno una serie, cioè gli allenamenti veri. */
     val allenamenti: Int get() = serieEseguite.mapTo(HashSet()) { it.sessioneId }.size
@@ -94,6 +97,24 @@ fun codificaBackup(d: DatiBackup): String {
         }))
         .put("buddy", JSONObject().also { o -> d.buddy.forEach { (k, v) -> o.put(k, v) } })
         .put("predefinitiEliminati", JSONArray(d.predefinitiEliminati.sorted()))
+        .put("sessioniCardio", JSONArray(d.sessioniCardio.map { s ->
+            JSONObject()
+                .put("id", s.id)
+                .put("attivita", s.attivita.name)
+                .put("inizio", s.inizio)
+                .put("durataSec", s.durataSec)
+                .metti("distanzaM", s.distanzaM)
+                .metti("pendenzaPct", s.pendenzaPct?.toDouble())
+                .metti("dislivelloM", s.dislivelloM)
+                .metti("fcMedia", s.fcMedia)
+                .metti("calorie", s.calorie)
+                .metti("note", s.note)
+                .put("gps", s.gps)
+        }))
+        // Tracciati compatti: [sessioneId, tempo, lat, lon, altitudine?] per punto.
+        .put("puntiGps", JSONArray(d.puntiGps.map { p ->
+            JSONArray().put(p.sessioneId).put(p.tempo).put(p.lat).put(p.lon).also { a -> p.altitudine?.let { a.put(it) } }
+        }))
     return radice.toString(2)
 }
 
@@ -180,6 +201,33 @@ fun decodificaBackup(testo: String): DatiBackup {
             }.orEmpty(),
             predefinitiEliminati = radice.optJSONArray("predefinitiEliminati")?.let { a ->
                 (0 until a.length()).mapTo(HashSet()) { a.getString(it) }
+            }.orEmpty(),
+            sessioniCardio = radice.lista("sessioniCardio") { o ->
+                SessioneCardio(
+                    id = o.getLong("id"),
+                    attivita = enumDa(o.getString("attivita"), AttivitaCardio.ALTRO),
+                    inizio = o.getLong("inizio"),
+                    durataSec = o.getInt("durataSec"),
+                    distanzaM = o.interoONull("distanzaM"),
+                    pendenzaPct = o.kgONull("pendenzaPct"),
+                    dislivelloM = o.interoONull("dislivelloM"),
+                    fcMedia = o.interoONull("fcMedia"),
+                    calorie = o.interoONull("calorie"),
+                    note = o.testoONull("note"),
+                    gps = o.optBoolean("gps", false),
+                )
+            },
+            puntiGps = radice.optJSONArray("puntiGps")?.let { a ->
+                (0 until a.length()).map { i ->
+                    val p = a.getJSONArray(i)
+                    PuntoGps(
+                        sessioneId = p.getLong(0),
+                        tempo = p.getLong(1),
+                        lat = p.getDouble(2),
+                        lon = p.getDouble(3),
+                        altitudine = if (p.length() > 4) p.getDouble(4) else null,
+                    )
+                }
             }.orEmpty(),
         )
     } catch (e: JSONException) {

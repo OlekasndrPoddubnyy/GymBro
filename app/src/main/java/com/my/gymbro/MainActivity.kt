@@ -65,5 +65,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_APRI = "com.my.gymbro.extra.APRI"
         const val APRI_ALLENAMENTO = "allenamento"
         const val APRI_TIMER = "timer"
+        const val APRI_CORSA = "corsa"
     }
 }

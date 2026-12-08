@@ -33,7 +33,12 @@ data class Profilo(
     val pesoKg: Float? = null,
     val obiettivo: ObiettivoPersonale? = null,
     val allenamentiSettimana: Int = 3,
+    /** Minuti di cardio a settimana scelti; null = quelli consigliati per l'obiettivo. */
+    val minutiCardio: Int? = null,
 ) {
+    /** Obiettivo settimanale di cardio in minuti. */
+    val obiettivoCardio: Int get() = minutiCardio ?: minutiConsigliati(obiettivo)
+
     val vuoto: Boolean get() = sesso == null && eta == null && altezzaCm == null && pesoKg == null
 
     /** Indice di massa corporea; null se mancano peso o altezza. */
@@ -97,6 +102,7 @@ internal fun Profilo.comeMappa(): Map<String, String> = buildMap {
     pesoKg?.let { put("peso", it.toString()) }
     obiettivo?.let { put("obiettivo", it.name) }
     put("allenamenti", allenamentiSettimana.toString())
+    minutiCardio?.let { put("cardio", it.toString()) }
 }
 
 internal fun profiloDa(v: Map<String, String>): Profilo = Profilo(
@@ -107,4 +113,5 @@ internal fun profiloDa(v: Map<String, String>): Profilo = Profilo(
     pesoKg = v["peso"]?.toFloatOrNull(),
     obiettivo = ObiettivoPersonale.entries.firstOrNull { it.name == v["obiettivo"] },
     allenamentiSettimana = v["allenamenti"]?.toIntOrNull() ?: 3,
+    minutiCardio = v["cardio"]?.toIntOrNull(),
 )

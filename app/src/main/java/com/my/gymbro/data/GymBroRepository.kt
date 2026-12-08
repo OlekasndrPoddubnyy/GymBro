@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 class GymBroRepository(private val db: GymBroDatabase) {
 
     private val dao: GymBroDao = db.gymBroDao()
+    private val cardio: CardioDao = db.cardioDao()
 
     val esercizi: Flow<List<Esercizio>> = dao.getEsercizi()
     val schede: Flow<List<Scheda>> = dao.getSchede()
@@ -335,6 +336,8 @@ class GymBroRepository(private val db: GymBroDatabase) {
             serieEseguite = dao.tutteSerieEseguite(),
             buddy = buddy,
             predefinitiEliminati = predefinitiEliminati,
+            sessioniCardio = cardio.tutteSessioni(),
+            puntiGps = cardio.tuttiPunti(),
         )
     }
 
@@ -344,6 +347,8 @@ class GymBroRepository(private val db: GymBroDatabase) {
      * [immagineEsiste] dice se il file di una foto è su questo telefono: se manca, si toglie il percorso.
      */
     suspend fun ripristina(d: DatiBackup, immagineEsiste: (String) -> Boolean) = db.withTransaction {
+        cardio.svuotaPunti()
+        cardio.svuotaSessioni()
         dao.svuotaSerieEseguite()
         dao.svuotaSessioni()
         dao.svuotaSeriePianificate()
@@ -359,5 +364,14 @@ class GymBroRepository(private val db: GymBroDatabase) {
         dao.insertSerie(d.seriePianificate)
         dao.insertSessioni(d.sessioni)
         dao.insertSerieEseguite(d.serieEseguite)
+        cardio.inserisciSessioni(d.sessioniCardio)
+        if (d.puntiGps.isNotEmpty()) cardio.inserisciPunti(d.puntiGps)
     }
+
+    // Cardio
+    val sessioniCardio: Flow<List<SessioneCardio>> = cardio.sessioni()
+    fun puntiGps(sessioneId: Long): Flow<List<PuntoGps>> = cardio.punti(sessioneId)
+    suspend fun salvaCardio(s: SessioneCardio, punti: List<PuntoGps> = emptyList()): Long =
+        if (s.id == 0L) cardio.salvaConTracciato(s, punti) else { cardio.aggiorna(s); s.id }
+    suspend fun eliminaCardio(id: Long) = cardio.elimina(id)
 }

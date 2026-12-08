@@ -15,6 +15,9 @@ class Converters {
 
     @TypeConverter fun fromAttrezzatura(v: Attrezzatura): String = v.name
     @TypeConverter fun toAttrezzatura(v: String): Attrezzatura = enumONull<Attrezzatura>(v) ?: Attrezzatura.CORPO_LIBERO
+
+    @TypeConverter fun fromAttivita(v: AttivitaCardio): String = v.name
+    @TypeConverter fun toAttivita(v: String): AttivitaCardio = enumONull<AttivitaCardio>(v) ?: AttivitaCardio.ALTRO
 }
 
 private inline fun <reified E : Enum<E>> enumONull(nome: String): E? =

@@ -6,6 +6,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -55,6 +57,8 @@ fun GymBroApp(
     var allenamentoAperto by rememberSaveable { mutableStateOf(false) }
     // Profilo o impostazioni aperti sopra la sezione: indietro si torna dove si era.
     var pagina by rememberSaveable { mutableStateOf<PaginaUtente?>(null) }
+    // null = Home: l'app si apre lì e indietro da una macro sezione ci torna.
+    var macro by rememberSaveable { mutableStateOf<MacroSezione?>(null) }
     // Stato salvabile di ogni sezione: creato prima del ramo "allenamento a schermo intero",
     // così aprire e ridurre l'allenamento non fa perdere i form lasciati aperti.
     val statoSezioni = rememberSaveableStateHolder()
@@ -65,11 +69,20 @@ fun GymBroApp(
     // Tocco sulla notifica: si va a quello che mostrava (se nel frattempo è finito, si resta dove si è).
     LaunchedEffect(daAprire) {
         when (daAprire) {
-            MainActivity.APRI_ALLENAMENTO -> if (AllenamentoEngine.schedaInCorso.value != null) allenamentoAperto = true
+            MainActivity.APRI_ALLENAMENTO -> if (AllenamentoEngine.schedaInCorso.value != null) {
+                allenamentoAperto = true
+                macro = MacroSezione.PALESTRA
+            }
             MainActivity.APRI_TIMER -> {
                 allenamentoAperto = false
                 pagina = null
+                macro = MacroSezione.PALESTRA
                 sezione = Sezione.TIMER
+            }
+            MainActivity.APRI_CORSA -> {
+                allenamentoAperto = false
+                pagina = null
+                macro = MacroSezione.CARDIO
             }
             null -> return@LaunchedEffect
         }
@@ -128,11 +141,48 @@ fun GymBroApp(
     val chiediNotifiche = rememberRichiestaNotifiche()
     val timer by TimerEngine.stato.collectAsStateWithLifecycle()
 
+    val corsa by CorsaEngine.stato.collectAsStateWithLifecycle()
+    val apriProfilo = { pagina = PaginaUtente.PROFILO }
+    val apriImpostazioni = { pagina = PaginaUtente.IMPOSTAZIONI }
+
+    if (macro == null) {
+        HomeScreen(
+            onApri = { macro = it },
+            onProfilo = apriProfilo,
+            onImpostazioni = apriImpostazioni,
+            inCorso = {
+                // Quello che sta andando avanti in sottofondo, per tornarci con un tocco.
+                val info = allenamentoInCorso
+                if (schedaInCorso != null) {
+                    CardInCorso(
+                        etichetta = "Allenamento" + (info?.let { " · ${it.nomeScheda}" } ?: ""),
+                        testo = info?.testo ?: "Completato · vedi il riepilogo",
+                        azione = "Torna",
+                    ) { macro = MacroSezione.PALESTRA; allenamentoAperto = true }
+                }
+                corsa?.let { c ->
+                    CardInCorso(
+                        etichetta = c.attivita.label + if (c.inPausa) " · in pausa" else " · in corso",
+                        testo = com.my.gymbro.data.formattaDistanza(kotlin.math.round(c.distanzaM).toInt()),
+                        azione = "Apri",
+                    ) { macro = MacroSezione.CARDIO }
+                }
+                if (timer.fase != FaseTimer.CONFIG) {
+                    CardInCorso("Timer", descriviTimer(timer), "Apri") { macro = MacroSezione.PALESTRA; sezione = Sezione.TIMER }
+                }
+            },
+        )
+    } else if (macro == MacroSezione.CARDIO) {
+        CardioArea(onHome = { macro = null }, onProfilo = apriProfilo, onImpostazioni = apriImpostazioni)
+    } else {
+    BackHandler { macro = null }
     val cs = MaterialTheme.colorScheme
     Scaffold(
         topBar = {
-            IntestazioneSezione(
-                sezione,
+            IntestazioneMacro(
+                sopratitolo = sezione.sopratitolo,
+                titolo = sezione.label,
+                onHome = { macro = null },
                 onProfilo = { pagina = PaginaUtente.PROFILO },
                 onImpostazioni = { pagina = PaginaUtente.IMPOSTAZIONI },
             )
@@ -155,6 +205,13 @@ fun GymBroApp(
                     testo = descriviTimer(timer),
                     azione = "Apri",
                     onClick = { sezione = Sezione.TIMER }
+                )
+            } else corsa?.let { c ->
+                BarraInCorso(
+                    etichetta = c.attivita.label + if (c.inPausa) " · in pausa" else "",
+                    testo = com.my.gymbro.data.formattaDistanza(kotlin.math.round(c.distanzaM).toInt()),
+                    azione = "Apri",
+                    onClick = { macro = MacroSezione.CARDIO }
                 )
             }
             NavigationBar(
@@ -210,6 +267,8 @@ fun GymBroApp(
               }
             }
         }
+    }
+
     }
 
     // Allenamento interrotto da Android (app chiusa per memoria o batteria): si chiede cosa farne.
@@ -288,19 +347,28 @@ private fun DialogoRipresa(
     )
 }
 
-/** Intestazione grande: sopratitolo maiuscolo + titolo condensato, profilo e impostazioni a destra. */
+/** Intestazione grande: Home a sinistra (nelle macro sezioni), sopratitolo + titolo condensato, profilo e impostazioni a destra. */
 @Composable
-private fun IntestazioneSezione(sezione: Sezione, onProfilo: () -> Unit, onImpostazioni: () -> Unit) {
+internal fun IntestazioneMacro(
+    sopratitolo: String,
+    titolo: String,
+    onHome: (() -> Unit)?,
+    onProfilo: () -> Unit,
+    onImpostazioni: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = if (onHome == null) 20.dp else 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Bottom
     ) {
+        if (onHome != null) {
+            IconButton(onClick = onHome, modifier = Modifier.padding(bottom = 6.dp)) { Icon(Icons.Filled.Home, contentDescription = "Home") }
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Sopratitolo(sezione.sopratitolo)
-            Text(sezione.label, style = StileTitoloSchermata.copy(fontSize = 32.sp, lineHeight = 48.sp))
+            Sopratitolo(sopratitolo)
+            Text(titolo, style = StileTitoloSchermata.copy(fontSize = 32.sp, lineHeight = 48.sp))
         }
         IconButton(onClick = onProfilo) { Icon(Icons.Filled.AccountCircle, contentDescription = "Profilo") }
         IconButton(onClick = onImpostazioni) { Icon(Icons.Filled.Settings, contentDescription = "Impostazioni") }
@@ -309,7 +377,7 @@ private fun IntestazioneSezione(sezione: Sezione, onProfilo: () -> Unit, onImpos
 
 /** Barra compatta sopra il menu: mostra cosa sta andando avanti in sottofondo e ci riporta. */
 @Composable
-private fun BarraInCorso(etichetta: String, testo: String, azione: String, onClick: () -> Unit) {
+internal fun BarraInCorso(etichetta: String, testo: String, azione: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -328,5 +396,13 @@ private fun BarraInCorso(etichetta: String, testo: String, azione: String, onCli
             }
             Text(azione, style = MaterialTheme.typography.labelLarge, color = cs.primary)
         }
+    }
+}
+
+/** [BarraInCorso] come card arrotondata, per la Home. */
+@Composable
+private fun CardInCorso(etichetta: String, testo: String, azione: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
+        BarraInCorso(etichetta, testo, azione, onClick)
     }
 }

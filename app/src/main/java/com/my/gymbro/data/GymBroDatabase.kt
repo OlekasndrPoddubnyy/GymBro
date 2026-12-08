@@ -1,6 +1,7 @@
 package com.my.gymbro.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -15,15 +16,20 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EsercizioScheda::class,
         SeriePianificata::class,
         Sessione::class,
-        SerieEseguita::class
+        SerieEseguita::class,
+        SessioneCardio::class,
+        PuntoGps::class,
     ],
-    version = 3,
-    exportSchema = true
+    version = 4,
+    exportSchema = true,
+    // v4: tabelle del cardio (sessioni_cardio, punti_gps), solo aggiunte.
+    autoMigrations = [AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Converters::class)
 abstract class GymBroDatabase : RoomDatabase() {
 
     abstract fun gymBroDao(): GymBroDao
+    abstract fun cardioDao(): CardioDao
 
     companion object {
         @Volatile private var INSTANCE: GymBroDatabase? = null

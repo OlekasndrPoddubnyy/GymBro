@@ -74,7 +74,7 @@ class BackupViewModel(private val app: GymBroApplication) : ViewModel() {
         }
         StatoBackup.Esito(
             "Dati esportati",
-            "${dati.schede.size} schede, ${dati.allenamenti} allenamenti e " +
+            "${dati.schede.size} schede, ${dati.allenamenti} allenamenti, ${dati.sessioniCardio.size} sessioni cardio e " +
                 (if (foto == 1) "1 foto" else "$foto foto") + " degli esercizi salvati nel file.",
         )
     }
@@ -137,7 +137,7 @@ class BackupViewModel(private val app: GymBroApplication) : ViewModel() {
             val foto = attesa.immagini.size
             StatoBackup.Esito(
                 "Dati importati",
-                "${dati.schede.size} schede e ${dati.allenamenti} allenamenti ripristinati" +
+                "${dati.schede.size} schede, ${dati.allenamenti} allenamenti e ${dati.sessioniCardio.size} sessioni cardio ripristinati" +
                     (if (foto > 0) ", con ${if (foto == 1) "1 foto" else "$foto foto"} degli esercizi." else "."),
             )
         }
@@ -194,8 +194,8 @@ internal fun DialogoBackup(vm: BackupViewModel) {
                         .format(Instant.ofEpochMilli(d.creatoIl).atZone(ZoneId.systemDefault()))
                 } else ""
                 Text(
-                    "Backup$quando: ${d.esercizi.size} esercizi, ${d.schede.size} schede, ${d.allenamenti} allenamenti.\n\n" +
-                        "Schede, storico e Gym Buddy di adesso verranno sostituiti da quelli del file. " +
+                    "Backup$quando: ${d.esercizi.size} esercizi, ${d.schede.size} schede, ${d.allenamenti} allenamenti, ${d.sessioniCardio.size} sessioni cardio.\n\n" +
+                        "Schede, storico, cardio e Gym Buddy di adesso verranno sostituiti da quelli del file. " +
                         "Se vuoi tenerli, annulla ed esporta prima i dati attuali.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
