@@ -1,7 +1,12 @@
 package com.my.gymbro.ui
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +53,8 @@ fun GymBroApp(
     var sezione by rememberSaveable { mutableStateOf(Sezione.ESERCIZI) }
     // false = allenamento ridotto: continua in sottofondo e si naviga nel resto dell'app
     var allenamentoAperto by rememberSaveable { mutableStateOf(false) }
+    // Profilo o impostazioni aperti sopra la sezione: indietro si torna dove si era.
+    var pagina by rememberSaveable { mutableStateOf<PaginaUtente?>(null) }
     // Stato salvabile di ogni sezione: creato prima del ramo "allenamento a schermo intero",
     // così aprire e ridurre l'allenamento non fa perdere i form lasciati aperti.
     val statoSezioni = rememberSaveableStateHolder()
@@ -61,6 +68,7 @@ fun GymBroApp(
             MainActivity.APRI_ALLENAMENTO -> if (AllenamentoEngine.schedaInCorso.value != null) allenamentoAperto = true
             MainActivity.APRI_TIMER -> {
                 allenamentoAperto = false
+                pagina = null
                 sezione = Sezione.TIMER
             }
             null -> return@LaunchedEffect
@@ -91,6 +99,30 @@ fun GymBroApp(
         return
     }
 
+    pagina?.let { p ->
+        BackHandler { pagina = null }
+        Scaffold(
+            topBar = {
+                IntestazioneDettaglio(
+                    titolo = p.label,
+                    sopratitolo = p.sopratitolo,
+                    onIndietro = { pagina = null },
+                    modifier = Modifier.statusBarsPadding(),
+                )
+            },
+            modifier = Modifier.fillMaxSize().sfondoApp(),
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) { padding ->
+            val dentro = Modifier.padding(padding).navigationBarsPadding()
+            when (p) {
+                PaginaUtente.PROFILO -> ProfiloScreen(dentro)
+                PaginaUtente.IMPOSTAZIONI -> ImpostazioniScreen(temaCorrente, onTema, dentro)
+            }
+        }
+        return
+    }
+
     val allenamentoInCorso by AllenamentoAttivo.info.collectAsStateWithLifecycle()
     var avvisoInCorso by remember { mutableStateOf(false) }
     val chiediNotifiche = rememberRichiestaNotifiche()
@@ -98,7 +130,13 @@ fun GymBroApp(
 
     val cs = MaterialTheme.colorScheme
     Scaffold(
-        topBar = { IntestazioneSezione(sezione, temaCorrente, onTema) },
+        topBar = {
+            IntestazioneSezione(
+                sezione,
+                onProfilo = { pagina = PaginaUtente.PROFILO },
+                onImpostazioni = { pagina = PaginaUtente.IMPOSTAZIONI },
+            )
+        },
         bottomBar = {
           Column {
             // Barra "in corso": allenamento ridotto o timer attivo mentre sei su un'altra schermata
@@ -250,9 +288,9 @@ private fun DialogoRipresa(
     )
 }
 
-/** Intestazione grande: sopratitolo maiuscolo + titolo condensato, menu (tema e dati) a destra. */
+/** Intestazione grande: sopratitolo maiuscolo + titolo condensato, profilo e impostazioni a destra. */
 @Composable
-private fun IntestazioneSezione(sezione: Sezione, temaCorrente: Tema, onTema: (Tema) -> Unit) {
+private fun IntestazioneSezione(sezione: Sezione, onProfilo: () -> Unit, onImpostazioni: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -264,7 +302,8 @@ private fun IntestazioneSezione(sezione: Sezione, temaCorrente: Tema, onTema: (T
             Sopratitolo(sezione.sopratitolo)
             Text(sezione.label, style = StileTitoloSchermata.copy(fontSize = 32.sp, lineHeight = 48.sp))
         }
-        MenuApp(temaCorrente, onTema)
+        IconButton(onClick = onProfilo) { Icon(Icons.Filled.AccountCircle, contentDescription = "Profilo") }
+        IconButton(onClick = onImpostazioni) { Icon(Icons.Filled.Settings, contentDescription = "Impostazioni") }
     }
 }
 

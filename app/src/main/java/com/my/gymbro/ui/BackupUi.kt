@@ -1,41 +1,23 @@
 package com.my.gymbro.ui
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.my.gymbro.GymBroApplication
 import com.my.gymbro.data.BackupNonValido
 import com.my.gymbro.data.DatiBackup
-import com.my.gymbro.data.Tema
 import com.my.gymbro.data.codificaBackup
 import com.my.gymbro.data.conImmaginiIn
 import com.my.gymbro.data.decodificaBackup
@@ -52,7 +34,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -193,82 +174,8 @@ class BackupViewModel(private val app: GymBroApplication) : ViewModel() {
     }
 }
 
-/** Menu in alto a destra: tema dell'app ed esportazione/importazione dei dati. */
 @Composable
-internal fun MenuApp(corrente: Tema, onTema: (Tema) -> Unit) {
-    val vm: BackupViewModel = viewModel(factory = BackupViewModel.Factory)
-    var aperto by remember { mutableStateOf(false) }
-    var crediti by remember { mutableStateOf(false) }
-    val salva = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        uri?.let(vm::esporta)
-    }
-    // Molti file manager non riconoscono il tipo dei .json/.zip: si accetta qualsiasi file e lo si controlla.
-    val apri = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(vm::leggi)
-    }
-
-    Box {
-        IconButton(onClick = { aperto = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
-        }
-        DropdownMenu(expanded = aperto, onDismissRequest = { aperto = false }) {
-            Tema.entries.forEach { t ->
-                DropdownMenuItem(
-                    text = { Text("Tema ${t.label.lowercase()}") },
-                    onClick = { onTema(t); aperto = false },
-                    leadingIcon = {
-                        if (t == corrente) Icon(Icons.Filled.Check, contentDescription = null)
-                    }
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Esporta dati") },
-                onClick = { aperto = false; salva.launch("gymbro-backup-${LocalDate.now()}.zip") },
-                leadingIcon = { Icon(Icons.Filled.FileUpload, contentDescription = null) }
-            )
-            DropdownMenuItem(
-                text = { Text("Importa dati") },
-                onClick = { aperto = false; apri.launch(arrayOf("*/*")) },
-                leadingIcon = { Icon(Icons.Filled.FileDownload, contentDescription = null) }
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Informazioni") },
-                onClick = { aperto = false; crediti = true },
-                leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) }
-            )
-        }
-    }
-
-    if (crediti) {
-        val context = LocalContext.current
-        // Versione e numero di build: dicono quale APK ha installato chi usa l'app.
-        val versione = remember {
-            runCatching {
-                val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                "${info.versionName} (build ${info.longVersionCode})"
-            }.getOrDefault("?")
-        }
-        AlertDialog(
-            onDismissRequest = { crediti = false },
-            title = { Text("GymBro") },
-            text = {
-                Text(
-                    "Versione $versione\n\n" +
-                        "Cifre del timer: \"Ink number collection\", designed by Freepik (freepik.com).\n\n" +
-                        "Font dei titoli: Rock Salt di Font Diner, licenza Apache 2.0."
-                )
-            },
-            confirmButton = { TextButton(onClick = { crediti = false }) { Text("Chiudi") } }
-        )
-    }
-
-    DialogoBackup(vm)
-}
-
-@Composable
-private fun DialogoBackup(vm: BackupViewModel) {
+internal fun DialogoBackup(vm: BackupViewModel) {
     when (val s = vm.stato) {
         StatoBackup.Nessuno -> Unit
         is StatoBackup.InCorso -> AlertDialog(

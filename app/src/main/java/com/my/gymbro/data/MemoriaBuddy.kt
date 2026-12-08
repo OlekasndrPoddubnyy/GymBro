@@ -11,6 +11,7 @@ private const val PREF_PROGRESSO = "p:"
 private const val PREF_SOMIGLIANZA = "s:"
 private const val PREF_IMPOSTAZIONE = "i:"
 private const val PREF_SCOPO_SCHEDA = "o:"
+private const val PREF_PROFILO = "u:"
 
 data class DatiBuddy(
     val progressi: Map<ChiaveBuddy, ProgressoBuddy> = emptyMap(),
@@ -18,10 +19,12 @@ data class DatiBuddy(
     val manuali: Map<CoppiaEsercizi, Double> = emptyMap(),
     /** Indicatore dell'obiettivo per scheda: gli esercizi della scheda lo prendono in automatico. */
     val scopiScheda: Map<Long, Scopo> = emptyMap(),
+    /** Dati personali: stanno qui così finiscono nel backup insieme a Gym Buddy. */
+    val profilo: Profilo = Profilo(),
 )
 
 /**
- * Memoria di Gym Buddy e dei suggerimenti, su SharedPreferences separate dal database: lo schema e
+ * Memoria di Gym Buddy, dei suggerimenti e del profilo personale, su SharedPreferences separate dal database: lo schema e
  * lo storico non si toccano, e salvare una scheda (che ricrea le sue righe) non azzera i contatori.
  */
 class MemoriaBuddy(context: Context) {
@@ -49,6 +52,14 @@ class MemoriaBuddy(context: Context) {
         prefs.edit { if (peso == null) remove(chiave) else putString(chiave, peso.toString()) }
         val nuovi = if (peso == null) manuali - coppia else manuali + (coppia to peso)
         _dati.value = _dati.value.copy(manuali = nuovi)
+    }
+
+    fun profilo(p: Profilo) {
+        prefs.edit {
+            prefs.all.keys.filter { it.startsWith(PREF_PROFILO) }.forEach { remove(it) }
+            p.comeMappa().forEach { (k, v) -> putString(PREF_PROFILO + k, v) }
+        }
+        _dati.value = _dati.value.copy(profilo = p)
     }
 
     /** [scopo] null = la scheda torna senza indicatore. */
@@ -119,10 +130,15 @@ class MemoriaBuddy(context: Context) {
         val manuali = mutableMapOf<CoppiaEsercizi, Double>()
         val generali = mutableMapOf<String, String>()
         val scopi = mutableMapOf<Long, Scopo>()
+        val profilo = mutableMapOf<String, String>()
         prefs.all.forEach { (nome, valore) ->
             val testo = valore as? String ?: return@forEach
             if (nome.startsWith(PREF_IMPOSTAZIONE)) {
                 generali[nome.removePrefix(PREF_IMPOSTAZIONE)] = testo
+                return@forEach
+            }
+            if (nome.startsWith(PREF_PROFILO)) {
+                profilo[nome.removePrefix(PREF_PROFILO)] = testo
                 return@forEach
             }
             if (nome.startsWith(PREF_SCOPO_SCHEDA)) {
@@ -143,7 +159,7 @@ class MemoriaBuddy(context: Context) {
                 }
             }
         }
-        return DatiBuddy(progressi, leggiImpostazioni(generali), manuali, scopi)
+        return DatiBuddy(progressi, leggiImpostazioni(generali), manuali, scopi, profiloDa(profilo))
     }
 
     private fun leggiImpostazioni(v: Map<String, String>): ImpostazioniBuddy {

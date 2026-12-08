@@ -14,3 +14,9 @@ enum class Sezione(val label: String, val sopratitolo: String, val icon: ImageVe
     SCHEDE("Schede", "My schedule", Icons.Filled.CalendarMonth),
     REPORT("Riepilogo", "Statistiche", Icons.Filled.BarChart)
 }
+
+/** Pagine aperte dalle icone in alto, sopra la sezione corrente. */
+enum class PaginaUtente(val label: String, val sopratitolo: String) {
+    PROFILO("Profilo", "Tu"),
+    IMPOSTAZIONI("Impostazioni", "App"),
+}
